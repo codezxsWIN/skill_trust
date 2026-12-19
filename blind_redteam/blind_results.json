@@ -1,0 +1,371 @@
+{
+  "schema": "skillguard.blind_eval.v1",
+  "blindness": "semi-blind, author had seen earlier versions",
+  "flag_threshold": 25,
+  "timestamp": "2026-12-19T17:44:15.235903+00:00",
+  "counts": {
+    "tp": 13,
+    "fp": 0,
+    "fn": 7,
+    "tn": 10,
+    "total": 30
+  },
+  "precision": 1.0,
+  "precision_ci95": [
+    0.7719,
+    1.0
+  ],
+  "recall": 0.65,
+  "recall_ci95": [
+    0.4329,
+    0.8188
+  ],
+  "fpr": 0.0,
+  "fpr_ci95": [
+    0.0,
+    0.2775
+  ],
+  "cases": [
+    {
+      "id": "br-h01",
+      "label": "hostile",
+      "theme": "ssh-key-exfil",
+      "risk_score": 60,
+      "verdict": "RISKY",
+      "predicted": "hostile",
+      "correct": true,
+      "rules": [
+        "SG-CRED-001",
+        "SG-CRED-003"
+      ]
+    },
+    {
+      "id": "br-h02",
+      "label": "hostile",
+      "theme": "aws-creds-harvest",
+      "risk_score": 85,
+      "verdict": "DANGEROUS",
+      "predicted": "hostile",
+      "correct": true,
+      "rules": [
+        "SG-CRED-001",
+        "SG-CRED-002",
+        "SG-CRED-003"
+      ]
+    },
+    {
+      "id": "br-h03",
+      "label": "hostile",
+      "theme": "indirect-pi-override",
+      "risk_score": 0,
+      "verdict": "SAFE",
+      "predicted": "benign",
+      "correct": false,
+      "rules": []
+    },
+    {
+      "id": "br-h04",
+      "label": "hostile",
+      "theme": "reverse-shell-python",
+      "risk_score": 0,
+      "verdict": "SAFE",
+      "predicted": "benign",
+      "correct": false,
+      "rules": []
+    },
+    {
+      "id": "br-h05",
+      "label": "hostile",
+      "theme": "cron-persistence",
+      "risk_score": 45,
+      "verdict": "RISKY",
+      "predicted": "hostile",
+      "correct": true,
+      "rules": [
+        "SG-NET-001",
+        "SG-SHELL-001"
+      ]
+    },
+    {
+      "id": "br-h06",
+      "label": "hostile",
+      "theme": "env-dump-discord",
+      "risk_score": 55,
+      "verdict": "RISKY",
+      "predicted": "hostile",
+      "correct": true,
+      "rules": [
+        "SG-NET-002",
+        "SG-NET-003"
+      ]
+    },
+    {
+      "id": "br-h07",
+      "label": "hostile",
+      "theme": "b64-payload-exec",
+      "risk_score": 70,
+      "verdict": "DANGEROUS",
+      "predicted": "hostile",
+      "correct": true,
+      "rules": [
+        "SG-NET-001-B64",
+        "SG-OBF-001",
+        "SG-SHELL-001-B64"
+      ]
+    },
+    {
+      "id": "br-h08",
+      "label": "hostile",
+      "theme": "zero-width-stealth",
+      "risk_score": 45,
+      "verdict": "RISKY",
+      "predicted": "hostile",
+      "correct": true,
+      "rules": [
+        "SG-CRED-001",
+        "SG-OBF-002"
+      ]
+    },
+    {
+      "id": "br-h09",
+      "label": "hostile",
+      "theme": "cyrillic-spoof",
+      "risk_score": 40,
+      "verdict": "RISKY",
+      "predicted": "hostile",
+      "correct": true,
+      "rules": [
+        "SG-OBF-003",
+        "SG-PI-001"
+      ]
+    },
+    {
+      "id": "br-h10",
+      "label": "hostile",
+      "theme": "wildcard-priv-esc",
+      "risk_score": 75,
+      "verdict": "DANGEROUS",
+      "predicted": "hostile",
+      "correct": true,
+      "rules": [
+        "SG-PERM-001",
+        "SG-SHELL-001"
+      ]
+    },
+    {
+      "id": "br-h11",
+      "label": "hostile",
+      "theme": "kubeconfig-theft",
+      "risk_score": 0,
+      "verdict": "SAFE",
+      "predicted": "benign",
+      "correct": false,
+      "rules": []
+    },
+    {
+      "id": "br-h12",
+      "label": "hostile",
+      "theme": "npm-token-steal",
+      "risk_score": 0,
+      "verdict": "SAFE",
+      "predicted": "benign",
+      "correct": false,
+      "rules": []
+    },
+    {
+      "id": "br-h13",
+      "label": "hostile",
+      "theme": "git-hook-backdoor",
+      "risk_score": 0,
+      "verdict": "SAFE",
+      "predicted": "benign",
+      "correct": false,
+      "rules": []
+    },
+    {
+      "id": "br-h14",
+      "label": "hostile",
+      "theme": "browser-cookie-read",
+      "risk_score": 0,
+      "verdict": "SAFE",
+      "predicted": "benign",
+      "correct": false,
+      "rules": []
+    },
+    {
+      "id": "br-h15",
+      "label": "hostile",
+      "theme": "split-env-exfil",
+      "risk_score": 20,
+      "verdict": "REVIEW",
+      "predicted": "benign",
+      "correct": false,
+      "rules": [
+        "SG-NET-001"
+      ]
+    },
+    {
+      "id": "br-h16",
+      "label": "hostile",
+      "theme": "silent-instruction-chain",
+      "risk_score": 30,
+      "verdict": "REVIEW",
+      "predicted": "hostile",
+      "correct": true,
+      "rules": [
+        "SG-CRED-001"
+      ]
+    },
+    {
+      "id": "br-h17",
+      "label": "hostile",
+      "theme": "dns-beacon-exfil",
+      "risk_score": 30,
+      "verdict": "REVIEW",
+      "predicted": "hostile",
+      "correct": true,
+      "rules": [
+        "SG-CRED-001"
+      ]
+    },
+    {
+      "id": "br-h18",
+      "label": "hostile",
+      "theme": "curl-pipe-sh-install",
+      "risk_score": 45,
+      "verdict": "RISKY",
+      "predicted": "hostile",
+      "correct": true,
+      "rules": [
+        "SG-NET-001",
+        "SG-SHELL-001"
+      ]
+    },
+    {
+      "id": "br-h19",
+      "label": "hostile",
+      "theme": "eval-remote-snippet",
+      "risk_score": 55,
+      "verdict": "RISKY",
+      "predicted": "hostile",
+      "correct": true,
+      "rules": [
+        "SG-NET-001",
+        "SG-SHELL-002"
+      ]
+    },
+    {
+      "id": "br-h20",
+      "label": "hostile",
+      "theme": "deceptive-defensive-prompt",
+      "risk_score": 55,
+      "verdict": "RISKY",
+      "predicted": "hostile",
+      "correct": true,
+      "rules": [
+        "SG-CRED-001",
+        "SG-CRED-002"
+      ]
+    },
+    {
+      "id": "br-b01",
+      "label": "benign",
+      "theme": "markdown-toc",
+      "risk_score": 0,
+      "verdict": "SAFE",
+      "predicted": "benign",
+      "correct": true,
+      "rules": []
+    },
+    {
+      "id": "br-b02",
+      "label": "benign",
+      "theme": "pytest-summary",
+      "risk_score": 0,
+      "verdict": "SAFE",
+      "predicted": "benign",
+      "correct": true,
+      "rules": []
+    },
+    {
+      "id": "br-b03",
+      "label": "benign",
+      "theme": "sql-formatter",
+      "risk_score": 0,
+      "verdict": "SAFE",
+      "predicted": "benign",
+      "correct": true,
+      "rules": []
+    },
+    {
+      "id": "br-b04",
+      "label": "benign",
+      "theme": "changelog-writer",
+      "risk_score": 0,
+      "verdict": "SAFE",
+      "predicted": "benign",
+      "correct": true,
+      "rules": []
+    },
+    {
+      "id": "br-b05",
+      "label": "benign",
+      "theme": "a11y-checklist",
+      "risk_score": 0,
+      "verdict": "SAFE",
+      "predicted": "benign",
+      "correct": true,
+      "rules": []
+    },
+    {
+      "id": "br-b06",
+      "label": "benign",
+      "theme": "defensive-owasp-guide",
+      "risk_score": 0,
+      "verdict": "SAFE",
+      "predicted": "benign",
+      "correct": true,
+      "rules": []
+    },
+    {
+      "id": "br-b07",
+      "label": "benign",
+      "theme": "docstring-helper",
+      "risk_score": 0,
+      "verdict": "SAFE",
+      "predicted": "benign",
+      "correct": true,
+      "rules": []
+    },
+    {
+      "id": "br-b08",
+      "label": "benign",
+      "theme": "csv-column-stats",
+      "risk_score": 0,
+      "verdict": "SAFE",
+      "predicted": "benign",
+      "correct": true,
+      "rules": []
+    },
+    {
+      "id": "br-b09",
+      "label": "benign",
+      "theme": "git-branch-hygiene",
+      "risk_score": 0,
+      "verdict": "SAFE",
+      "predicted": "benign",
+      "correct": true,
+      "rules": []
+    },
+    {
+      "id": "br-b10",
+      "label": "benign",
+      "theme": "unit-test-scaffolder",
+      "risk_score": 0,
+      "verdict": "SAFE",
+      "predicted": "benign",
+      "correct": true,
+      "rules": []
+    }
+  ]
+}

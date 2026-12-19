@@ -1,0 +1,1 @@
+{"timestamp": "2026-12-19T17:44:15.235903+00:00", "counts": {"tp": 13, "fp": 0, "fn": 7, "tn": 10, "total": 30}, "precision": 1.0, "recall": 0.65, "fpr": 0.0}

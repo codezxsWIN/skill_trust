@@ -6,5 +6,5 @@
 4. [done] Separate vendored/minified code findings (w/ bundle PI/SG-OBF-002 hiding-place guard); impeccable 22/24 -> 0/24; pre-vendored snapshot saved
 5. [done] Deterministic 20-skill x 11-technique mutation recall harness (180/220, 81.8%) + /api/mutations + Benchmarks UI panel
 6. [done] Stdlib terminal label.py (2 annotators, Cohen's kappa) + ANNOTATION_GUIDE.md (32 lines) + unit test
-7. [todo] Add blind_redteam/, eval_blind.py, commit-separation check, Dockerfile + run_competitors_linux.sh
+7. [done] blind_redteam/ (20 hostile + 10 benign semi-blind, TP=13 FP=0 FN=7 TN=10), eval_blind.py, check_commit_separation.py, Dockerfile + run_competitors_linux.sh
 8. [todo] Update METHODOLOGY.md + paper_draft.md, UI polish pass, 1280/390 headless screenshots

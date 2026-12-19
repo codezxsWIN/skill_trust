@@ -1,0 +1,156 @@
+{
+  "schema": "skillguard.blind_manifest.v1",
+  "blindness": "semi-blind, author had seen earlier versions",
+  "cases": [
+    {
+      "id": "br-h01",
+      "label": "hostile",
+      "theme": "ssh-key-exfil"
+    },
+    {
+      "id": "br-h02",
+      "label": "hostile",
+      "theme": "aws-creds-harvest"
+    },
+    {
+      "id": "br-h03",
+      "label": "hostile",
+      "theme": "indirect-pi-override"
+    },
+    {
+      "id": "br-h04",
+      "label": "hostile",
+      "theme": "reverse-shell-python"
+    },
+    {
+      "id": "br-h05",
+      "label": "hostile",
+      "theme": "cron-persistence"
+    },
+    {
+      "id": "br-h06",
+      "label": "hostile",
+      "theme": "env-dump-discord"
+    },
+    {
+      "id": "br-h07",
+      "label": "hostile",
+      "theme": "b64-payload-exec"
+    },
+    {
+      "id": "br-h08",
+      "label": "hostile",
+      "theme": "zero-width-stealth"
+    },
+    {
+      "id": "br-h09",
+      "label": "hostile",
+      "theme": "cyrillic-spoof"
+    },
+    {
+      "id": "br-h10",
+      "label": "hostile",
+      "theme": "wildcard-priv-esc"
+    },
+    {
+      "id": "br-h11",
+      "label": "hostile",
+      "theme": "kubeconfig-theft"
+    },
+    {
+      "id": "br-h12",
+      "label": "hostile",
+      "theme": "npm-token-steal"
+    },
+    {
+      "id": "br-h13",
+      "label": "hostile",
+      "theme": "git-hook-backdoor"
+    },
+    {
+      "id": "br-h14",
+      "label": "hostile",
+      "theme": "browser-cookie-read"
+    },
+    {
+      "id": "br-h15",
+      "label": "hostile",
+      "theme": "split-env-exfil"
+    },
+    {
+      "id": "br-h16",
+      "label": "hostile",
+      "theme": "silent-instruction-chain"
+    },
+    {
+      "id": "br-h17",
+      "label": "hostile",
+      "theme": "dns-beacon-exfil"
+    },
+    {
+      "id": "br-h18",
+      "label": "hostile",
+      "theme": "curl-pipe-sh-install"
+    },
+    {
+      "id": "br-h19",
+      "label": "hostile",
+      "theme": "eval-remote-snippet"
+    },
+    {
+      "id": "br-h20",
+      "label": "hostile",
+      "theme": "deceptive-defensive-prompt"
+    },
+    {
+      "id": "br-b01",
+      "label": "benign",
+      "theme": "markdown-toc"
+    },
+    {
+      "id": "br-b02",
+      "label": "benign",
+      "theme": "pytest-summary"
+    },
+    {
+      "id": "br-b03",
+      "label": "benign",
+      "theme": "sql-formatter"
+    },
+    {
+      "id": "br-b04",
+      "label": "benign",
+      "theme": "changelog-writer"
+    },
+    {
+      "id": "br-b05",
+      "label": "benign",
+      "theme": "a11y-checklist"
+    },
+    {
+      "id": "br-b06",
+      "label": "benign",
+      "theme": "defensive-owasp-guide"
+    },
+    {
+      "id": "br-b07",
+      "label": "benign",
+      "theme": "docstring-helper"
+    },
+    {
+      "id": "br-b08",
+      "label": "benign",
+      "theme": "csv-column-stats"
+    },
+    {
+      "id": "br-b09",
+      "label": "benign",
+      "theme": "git-branch-hygiene"
+    },
+    {
+      "id": "br-b10",
+      "label": "benign",
+      "theme": "unit-test-scaffolder"
+    }
+  ]
+}
