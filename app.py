@@ -961,7 +961,7 @@ INDEX_HTML = r"""<!doctype html>
     box-shadow:inset 1px 1px 0 #5e5140, inset -1px -1px 0 #17140f;
   }
 
-  /* === PRE-LOAD MINECRAFT PARCHMENT SCROLL GATE (SLEEK) === */
+  /* === PRE-LOAD INTERACTIVE MINECRAFT SCROLL WITH RED RIBBON === */
   #entryGate{
     position:fixed;inset:0;z-index:160;
     background:
@@ -972,57 +972,93 @@ INDEX_HTML = r"""<!doctype html>
   }
   #entryGate.dismissed{opacity:0;visibility:hidden;pointer-events:none}
 
-  .mc-scroll-wrap{
+  .mc-scroll-stage{
     position:relative;width:min(380px, 88vw);
-    filter:drop-shadow(0 28px 48px rgba(0,0,0,0.82));
-    transition:transform 260ms var(--ease-veyven),filter 260ms var(--ease-veyven);
-    cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;
+    filter:drop-shadow(0 28px 48px rgba(0,0,0,0.84));
+    user-select:none;
   }
-  .mc-scroll-wrap:hover{transform:translateY(-3px)}
-  .mc-scroll-wrap.over{
-    transform:scale(1.025);
-    filter:drop-shadow(0 28px 54px rgba(0,0,0,0.9)) drop-shadow(0 0 18px rgba(239,226,178,0.28));
+  .mc-scroll-stage.over{
+    filter:drop-shadow(0 28px 54px rgba(0,0,0,0.9)) drop-shadow(0 0 20px rgba(220,38,38,0.35));
   }
-  .mc-scroll-svg{
+
+  .scroll-roll-svg{
     display:block;width:100%;height:auto;image-rendering:pixelated;
-    pointer-events:none;user-select:none;
+    position:relative;z-index:3;cursor:pointer;
+  }
+
+  /* Unrolling parchment sheet between top and bottom rolls */
+  .scroll-sheet-clip{
+    width:83%;margin:-4px 0 -4px;
+    height:0;overflow:hidden;position:relative;z-index:2;
+    transition:height 620ms var(--ease-veyven);
+  }
+  .mc-scroll-stage.is-open .scroll-sheet-clip{
+    height:278px;
+  }
+  .scroll-sheet-bg{
+    position:absolute;inset:0;width:100%;height:278px;
+    display:block;image-rendering:pixelated;pointer-events:none;
   }
 
   .mc-scroll-ink{
-    position:absolute;
-    top:8%;left:17%;right:19%;bottom:20%;
+    position:relative;z-index:3;height:278px;
+    padding:18px 26px 16px;
     display:flex;flex-direction:column;justify-content:space-between;
     color:#17130f;
     font-family:"Cascadia Mono","JetBrains Mono",ui-monospace,Consolas,monospace;
-    font-size:13.5px;line-height:1.52;letter-spacing:-0.01em;
-    text-align:left;
+    font-size:13.5px;line-height:1.52;letter-spacing:-0.01em;text-align:left;
+    opacity:0;transform:translateY(-6px);
+    transition:opacity 320ms var(--ease-veyven) 220ms, transform 320ms var(--ease-veyven) 220ms;
   }
-  .mc-scroll-top{
-    text-align:right;font-size:12.5px;font-weight:700;color:#241d15;
+  .mc-scroll-stage.is-open .mc-scroll-ink{
+    opacity:1;transform:none;
   }
-  .mc-scroll-rule{
-    border:0;border-top:2px dashed #241d15;margin:7px 0 0;opacity:0.8;
-  }
-  .mc-scroll-body{
-    flex:1;display:flex;flex-direction:column;gap:14px;justify-content:center;
-    padding:8px 0;
-  }
+  .mc-scroll-top{text-align:right;font-size:12.5px;font-weight:700;color:#241d15}
+  .mc-scroll-rule{border:0;border-top:2px dashed #241d15;margin:7px 0 0;opacity:0.8}
+  .mc-scroll-body{flex:1;display:flex;flex-direction:column;gap:14px;justify-content:center;padding:8px 0}
   .mc-scroll-body p{margin:0;color:#17130f;font-weight:600}
   .mc-scroll-muted{font-size:11.5px;color:#5c4e38;font-weight:600}
 
-  /* Two crisp Minecraft stone buttons — exact width of scroll */
+  /* Crimson-red pixel ribbon & wax seal centered over the closed scroll */
+  .scroll-ribbon-btn{
+    appearance:none;background:none;border:0;padding:0;margin:0;cursor:pointer;
+    position:absolute;left:50%;top:50%;
+    transform:translate(-50%, -44%);
+    width:92px;z-index:10;
+    filter:drop-shadow(0 6px 12px rgba(0,0,0,0.6));
+    transition:transform 280ms var(--ease-veyven),opacity 260ms var(--ease-veyven);
+  }
+  .scroll-ribbon-btn:hover{transform:translate(-50%, -46%) scale(1.05)}
+  .scroll-ribbon-btn:active{transform:translate(-50%, -43%) scale(0.97)}
+  .mc-scroll-stage.is-open .scroll-ribbon-btn{
+    opacity:0;pointer-events:none;transform:translate(-50%, -44%) scale(1.14);
+  }
+  .scroll-ribbon-svg{display:block;width:100%;height:auto;image-rendering:pixelated}
+
+  .mc-seal-hint{
+    font-family:var(--font-mono);font-size:11.5px;letter-spacing:0.1em;text-transform:uppercase;
+    color:#b8aa8f;text-align:center;
+    transition:opacity 240ms ease;
+  }
+  .mc-scroll-stage.is-open ~ .mc-seal-hint{opacity:0;height:0;overflow:hidden;margin:-10px 0}
+
+  /* Classic Minecraft stone buttons underneath */
   .mc-stone-row{
     display:flex;align-items:center;justify-content:center;gap:10px;
     width:min(380px, 88vw);
+    opacity:0;transform:translateY(8px);pointer-events:none;
+    transition:opacity 320ms var(--ease-veyven) 240ms, transform 320ms var(--ease-veyven) 240ms;
   }
+  .mc-stone-row.visible{opacity:1;transform:none;pointer-events:auto}
   .mc-stone-btn{
-    flex:1;appearance:none;cursor:pointer;height:38px;padding:0 14px;
+    flex:1;appearance:none;cursor:pointer;height:38px;padding:0 12px;
     background:linear-gradient(180deg, #868686 0%, #737373 100%);
     border:2px solid #000000;border-radius:0;
     box-shadow:inset 2px 2px 0 #b4b4b4, inset -2px -3px 0 #4c4c4c;
     color:#ffffff;
     font-family:"Cascadia Mono","JetBrains Mono",ui-monospace,Consolas,monospace;
-    font-size:13px;font-weight:700;
+    font-size:12.5px;font-weight:700;
     text-shadow:2px 2px 0 #383838;
     display:inline-flex;align-items:center;justify-content:center;
     white-space:nowrap;user-select:none;
@@ -1054,71 +1090,106 @@ INDEX_HTML = r"""<!doctype html>
   <div class="pre-label">SKILLGUARD // STATIC ENGINE</div>
 </div>
 <div id="entryGate" role="dialog" aria-modal="true" aria-label="SkillGuard Scroll">
-  <div class="mc-scroll-wrap" id="gateDropzone" title="Click or drop a .skill / SKILL.md file">
-    <svg class="mc-scroll-svg" viewBox="0 0 220 268" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
-      <!-- Outer crisp dark outline for pixel sharpness -->
-      <rect x="24" y="8" width="162" height="210" fill="#231a12"/>
-      <rect x="174" y="8" width="24" height="28" fill="#231a12"/>
-      <rect x="8" y="214" width="190" height="40" fill="#231a12"/>
-
-      <!-- Top-right curled back flap -->
-      <rect x="176" y="10" width="20" height="24" fill="#634030"/>
-      <rect x="180" y="14" width="12" height="16" fill="#42291e"/>
-      <rect x="176" y="6" width="16" height="6" fill="#d4be86"/>
-
-      <!-- Warm cream parchment sheet with subtle torn pixel notches -->
-      <polygon points="
-        30,6 178,6 184,12 184,42 178,46 184,50 184,90 174,94 184,98
-        184,158 178,162 184,166 184,216 26,216 26,156 32,152 26,148
-        26,104 34,100 26,96 26,12
-      " fill="#f3e7bc"/>
-
-      <!-- Soft edge highlights & warm parchment depth -->
-      <rect x="30" y="6" width="146" height="5" fill="#fbf3d3"/>
-      <rect x="26" y="12" width="6" height="204" fill="#e6d59c"/>
-      <rect x="178" y="12" width="6" height="204" fill="#e0cc8f"/>
-      <rect x="26" y="210" width="158" height="6" fill="#d5be80"/>
-
-      <!-- Rolled bottom cylinder -->
-      <rect x="12" y="216" width="166" height="36" fill="#ead9a0"/>
-      <rect x="12" y="216" width="166" height="6" fill="#fbf3d3"/>
-      <rect x="12" y="242" width="166" height="10" fill="#c9b274"/>
-      <rect x="10" y="220" width="4" height="28" fill="#dcc78b"/>
-
-      <!-- Bottom-right spiral curl -->
-      <rect x="174" y="218" width="22" height="34" fill="#634030"/>
-      <rect x="178" y="222" width="14" height="26" fill="#3f261b"/>
-      <rect x="180" y="226" width="8" height="14" fill="#7d533e"/>
-      <rect x="182" y="230" width="4" height="6" fill="#291810"/>
-
-      <!-- Tiny pixel arrow detail on bottom roll -->
-      <rect x="64" y="230" width="4" height="10" fill="#b89f63"/>
-      <rect x="60" y="232" width="12" height="4" fill="#b89f63"/>
-      <rect x="62" y="228" width="8" height="4" fill="#b89f63"/>
+  <div class="mc-scroll-stage" id="gateDropzone">
+    <!-- Top rolled parchment cylinder (click to open/close) -->
+    <svg class="scroll-roll-svg" id="scrollTopRoll" viewBox="0 0 220 44" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
+      <rect x="8" y="4" width="204" height="36" fill="#231a12"/>
+      <rect x="12" y="6" width="174" height="32" fill="#ead9a0"/>
+      <rect x="12" y="6" width="174" height="6" fill="#fbf3d3"/>
+      <rect x="12" y="30" width="174" height="8" fill="#c9b274"/>
+      <rect x="10" y="10" width="4" height="24" fill="#dcc78b"/>
+      <!-- Right spiral curl -->
+      <rect x="184" y="6" width="24" height="32" fill="#634030"/>
+      <rect x="188" y="10" width="16" height="24" fill="#3f261b"/>
+      <rect x="190" y="14" width="10" height="14" fill="#7d533e"/>
+      <rect x="192" y="18" width="6" height="6" fill="#291810"/>
     </svg>
 
-    <div class="mc-scroll-ink">
-      <div>
-        <div class="mc-scroll-top">SkillGuard v3.1</div>
+    <!-- Smoothly unrolling cream parchment sheet -->
+    <div class="scroll-sheet-clip" id="scrollSheetClip">
+      <svg class="scroll-sheet-bg" viewBox="0 0 184 220" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
+        <rect x="0" y="0" width="184" height="220" fill="#231a12"/>
+        <polygon points="
+          4,0 180,0 180,36 174,40 180,44 180,94 172,98 180,102
+          180,164 175,168 180,172 180,220 4,220 4,158 10,154 4,150
+          4,96 12,92 4,88
+        " fill="#f3e7bc"/>
+        <rect x="4" y="0" width="6" height="220" fill="#e6d59c"/>
+        <rect x="174" y="0" width="6" height="220" fill="#e0cc8f"/>
+        <rect x="4" y="0" width="176" height="6" fill="#d5be80"/>
+        <rect x="4" y="214" width="176" height="6" fill="#d5be80"/>
+      </svg>
+
+      <div class="mc-scroll-ink">
+        <div>
+          <div class="mc-scroll-top">SkillGuard v3.1</div>
+          <hr class="mc-scroll-rule">
+        </div>
+        <div class="mc-scroll-body">
+          <p>Before an agent runs a<br>skill, inspect the scroll.</p>
+          <p>Drop a .skill archive or<br>SKILL.md anywhere here.</p>
+          <p class="mc-scroll-muted">Static check · zero exec</p>
+        </div>
         <hr class="mc-scroll-rule">
       </div>
-
-      <div class="mc-scroll-body">
-        <p>Before an agent runs a<br>skill, inspect the scroll.</p>
-        <p>Drop a .skill archive or<br>SKILL.md anywhere here.</p>
-        <p class="mc-scroll-muted">Static check · zero exec</p>
-      </div>
-
-      <hr class="mc-scroll-rule">
     </div>
+
+    <!-- Bottom rolled parchment cylinder (clean, zero arrow!) -->
+    <svg class="scroll-roll-svg" id="scrollBottomRoll" viewBox="0 0 220 44" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
+      <rect x="8" y="4" width="204" height="36" fill="#231a12"/>
+      <rect x="12" y="6" width="174" height="32" fill="#ead9a0"/>
+      <rect x="12" y="6" width="174" height="6" fill="#fbf3d3"/>
+      <rect x="12" y="30" width="174" height="8" fill="#c9b274"/>
+      <rect x="10" y="10" width="4" height="24" fill="#dcc78b"/>
+      <!-- Right spiral curl -->
+      <rect x="184" y="6" width="24" height="32" fill="#634030"/>
+      <rect x="188" y="10" width="16" height="24" fill="#3f261b"/>
+      <rect x="190" y="14" width="10" height="14" fill="#7d533e"/>
+      <rect x="192" y="18" width="6" height="6" fill="#291810"/>
+    </svg>
+
+    <!-- Proper crimson-red ribbon & wax seal tying the closed scroll -->
+    <button type="button" class="scroll-ribbon-btn" id="ribbonToggleBtn" aria-label="Unseal and open scroll" title="Click to untie red ribbon and open scroll">
+      <svg class="scroll-ribbon-svg" viewBox="0 0 64 92" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
+        <!-- Vertical red silk band wrapping the rolled scroll -->
+        <rect x="20" y="2" width="24" height="58" fill="#231212"/>
+        <rect x="22" y="4" width="20" height="54" fill="#b91c1c"/>
+        <rect x="24" y="4" width="6" height="54" fill="#dc2626"/>
+        <rect x="26" y="4" width="2" height="54" fill="#ef4444"/>
+        <rect x="38" y="4" width="4" height="54" fill="#7f1d1d"/>
+
+        <!-- Hanging swallowtail ribbon tails -->
+        <polygon points="16,56 30,56 26,88 21,81 14,88" fill="#231212"/>
+        <polygon points="18,56 28,56 25,84 21,78 16,84" fill="#b91c1c"/>
+        <polygon points="20,56 23,56 22,79 19,82" fill="#dc2626"/>
+
+        <polygon points="34,56 48,56 50,88 43,81 38,88" fill="#231212"/>
+        <polygon points="36,56 46,56 48,84 43,78 39,84" fill="#991b1b"/>
+        <polygon points="38,56 41,56 42,79 39,82" fill="#dc2626"/>
+
+        <!-- Wax seal emblem at the center knot -->
+        <rect x="16" y="22" width="32" height="28" fill="#231212"/>
+        <rect x="18" y="20" width="28" height="32" fill="#231212"/>
+        <rect x="18" y="24" width="28" height="24" fill="#991b1b"/>
+        <rect x="20" y="22" width="24" height="28" fill="#b91c1c"/>
+        <rect x="22" y="24" width="20" height="20" fill="#dc2626"/>
+        <rect x="24" y="26" width="6" height="4" fill="#f87171"/>
+        <!-- Inner stamped shield/crest pixel mark -->
+        <rect x="28" y="30" width="8" height="8" fill="#7f1d1d"/>
+        <rect x="30" y="32" width="4" height="4" fill="#fca5a5"/>
+      </svg>
+    </button>
   </div>
 
-  <div class="mc-stone-row">
-    <button type="button" class="mc-stone-btn" id="enterWorkbenchBtn">Done</button>
+  <div class="mc-seal-hint" id="sealHint">Click the red ribbon to open scroll</div>
+
+  <div class="mc-stone-row" id="mcStoneRow">
+    <button type="button" class="mc-stone-btn" id="sealScrollBtn">Close Scroll</button>
     <label class="mc-stone-btn">
       Upload Scroll
       <input type="file" id="gateFileInput" multiple accept=".skill,.zip,.md,.py,.sh,.js,.ts,.json,.yaml,.yml,.txt" style="display:none">
     </label>
+    <button type="button" class="mc-stone-btn" id="enterWorkbenchBtn">Done</button>
   </div>
 </div>
 <canvas id="motionCanvas" aria-hidden="true"></canvas>
@@ -3036,14 +3107,32 @@ if(scanPanel){
 
 (function initEntryGate(){
   const gate = document.getElementById("entryGate");
-  const dz = document.getElementById("gateDropzone");
-  if(!gate) return;
+  const stage = document.getElementById("gateDropzone");
+  const stoneRow = document.getElementById("mcStoneRow");
+  if(!gate || !stage) return;
+
+  const setOpen = (open) => {
+    stage.classList.toggle("is-open", open);
+    stoneRow?.classList.toggle("visible", open);
+  };
   const dismiss = () => gate.classList.add("dismissed");
 
-  // Skip gate if user deep-linked to a specific tab (?tab=benchmarks etc.)
+  // Skip gate if deep-linked to another tab (?tab=benchmarks etc.)
   const reqTab = new URLSearchParams(window.location.search).get("tab");
   if(reqTab && reqTab !== "scanner") dismiss();
 
+  // Open when clicking red ribbon or closed rolls; toggle when clicking top/bottom rolls
+  document.getElementById("ribbonToggleBtn")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    setOpen(true);
+  });
+  document.getElementById("scrollTopRoll")?.addEventListener("click", () => {
+    setOpen(!stage.classList.contains("is-open"));
+  });
+  document.getElementById("scrollBottomRoll")?.addEventListener("click", () => {
+    setOpen(!stage.classList.contains("is-open"));
+  });
+  document.getElementById("sealScrollBtn")?.addEventListener("click", () => setOpen(false));
   document.getElementById("enterWorkbenchBtn")?.addEventListener("click", dismiss);
 
   async function handleGateFiles(fileList){
@@ -3053,33 +3142,20 @@ if(scanPanel){
     await scanUploadedFiles(fileList);
   }
   document.getElementById("gateFileInput")?.addEventListener("change", e => handleGateFiles(e.target.files));
-  document.getElementById("gateDirInput")?.addEventListener("change", e => handleGateFiles(e.target.files));
 
-  if(dz){
-    dz.addEventListener("click", () => document.getElementById("gateFileInput")?.click());
-    dz.addEventListener("dragover", e => { e.preventDefault(); dz.classList.add("over"); });
-    dz.addEventListener("dragleave", () => dz.classList.remove("over"));
-    dz.addEventListener("drop", e => {
-      e.preventDefault();
-      dz.classList.remove("over");
-      handleGateFiles(e.dataTransfer?.files);
-    });
-  }
-
-  async function handleGateUrl(){
-    const u = (document.getElementById("gateUrlInput")?.value || "").trim();
-    if(!u) return;
-    dismiss();
-    setScanMode("url");
-    document.getElementById("urlInput").value = u;
-    await scanGitHubUrl();
-  }
-  document.getElementById("gateUrlBtn")?.addEventListener("click", handleGateUrl);
-  document.getElementById("gateUrlInput")?.addEventListener("keydown", e => {
-    if(e.key === "Enter"){ e.preventDefault(); handleGateUrl(); }
+  // Dragging a file onto the sealed scroll auto-opens it and scans on drop
+  stage.addEventListener("dragover", e => {
+    e.preventDefault();
+    stage.classList.add("over");
+    if(!stage.classList.contains("is-open")) setOpen(true);
+  });
+  stage.addEventListener("dragleave", () => stage.classList.remove("over"));
+  stage.addEventListener("drop", e => {
+    e.preventDefault();
+    stage.classList.remove("over");
+    handleGateFiles(e.dataTransfer?.files);
   });
 })();
-
 init();
 </script>
 </body>
