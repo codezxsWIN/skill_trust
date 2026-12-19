@@ -13,7 +13,11 @@ Serves http://127.0.0.1:8765 implementing DESIGN.md across 9 tabs:
 9. Rules (searchable catalog of all regex, pre-norm, AST, and correlation checks)
 """
 import argparse
+import base64
+import io
 import json
+import tempfile
+import zipfile
 import platform
 import sys
 import time
@@ -181,6 +185,74 @@ def _resolve_target(path_str: str) -> Path:
     if not p.is_absolute():
         p = (ROOT / p).resolve()
     return p
+
+
+MAX_UPLOAD_FILES = 120
+MAX_UPLOAD_BYTES = 5_000_000
+
+
+def _safe_rel_path(name: str) -> Path | None:
+    clean = str(name or "").replace("\\", "/").lstrip("/")
+    parts = [p for p in clean.split("/") if p and p != "."]
+    if not parts or any(p == ".." for p in parts):
+        return None
+    return Path(*parts)
+
+
+def _scan_uploaded_files(files_list: list) -> dict:
+    if not isinstance(files_list, list) or not files_list:
+        raise ValueError("No files uploaded.")
+    written = 0
+    total_bytes = 0
+    label_name = ""
+
+    with tempfile.TemporaryDirectory(prefix="sg_upload_") as tmp:
+        root = Path(tmp)
+        for item in files_list:
+            if written >= MAX_UPLOAD_FILES:
+                break
+            raw_name = str(item.get("name") or "SKILL.md")
+            b64 = item.get("content_b64") or ""
+            raw = base64.b64decode(b64) if b64 else (item.get("text") or "").encode("utf-8")
+            if not label_name:
+                label_name = raw_name
+
+            if raw_name.lower().endswith((".skill", ".zip")):
+                try:
+                    with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+                        for info in zf.infolist():
+                            if info.is_dir() or written >= MAX_UPLOAD_FILES:
+                                continue
+                            rel = _safe_rel_path(info.filename)
+                            if rel is None:
+                                continue
+                            if info.file_size > MAX_UPLOAD_BYTES or total_bytes + info.file_size > MAX_UPLOAD_BYTES:
+                                raise ValueError("Archive exceeds 5 MB safe scan limit.")
+                            data = zf.read(info.filename)
+                            total_bytes += len(data)
+                            dest = root / rel
+                            dest.parent.mkdir(parents=True, exist_ok=True)
+                            dest.write_bytes(data)
+                            written += 1
+                except zipfile.BadZipFile:
+                    raise ValueError(f"Invalid archive: {raw_name}")
+            else:
+                rel = _safe_rel_path(raw_name)
+                if rel is None:
+                    continue
+                if total_bytes + len(raw) > MAX_UPLOAD_BYTES:
+                    raise ValueError("Upload exceeds 5 MB safe scan limit.")
+                total_bytes += len(raw)
+                dest = root / rel
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(raw)
+                written += 1
+
+        if written == 0:
+            raise ValueError("No readable files found in upload.")
+        result = scan_folder(root)
+        result["folder"] = f"<upload:{label_name}>" if len(files_list) == 1 else f"<upload:{len(files_list)} files>"
+        return result
 
 
 INDEX_HTML = r"""<!doctype html>
@@ -735,6 +807,7 @@ INDEX_HTML = r"""<!doctype html>
         <div class="cmd-strip" id="folderModeBox">
           <div class="mode-seg" role="group" aria-label="Scan input mode">
             <button type="button" class="active" id="modeFolderBtn">Folder</button>
+            <button type="button" id="modeUploadBtn">Upload</button>
             <button type="button" id="modeTextBtn">Paste</button>
           </div>
           <label for="folderInput" class="sr-only">Skill folder path</label>
@@ -749,6 +822,27 @@ INDEX_HTML = r"""<!doctype html>
               <button type="button" class="btn" id="exportHtmlBtn">Export HTML</button>
             </div>
           </details>
+        </div>
+
+        <div class="hidden" id="uploadModeBox" style="background:#111114;border:1px dashed var(--line-strong);border-radius:2px;padding:16px">
+          <div class="row between">
+            <div>
+              <div style="font-family:var(--font-mono);font-size:12px;color:var(--text)">UPLOAD SKILL PACK OR FILE</div>
+              <div class="muted" style="font-size:12px;margin-top:2px">Accepts <code>SKILL.md</code>, <code>.skill</code>, <code>.zip</code>, scripts, or a full skill folder. Read-only; never executed.</div>
+            </div>
+            <div class="row">
+              <button type="button" class="btn secondary sm" id="backFolderFromUploadBtn">← Folder</button>
+              <label class="btn sm" style="cursor:pointer;color:#09090b;background:#ececf0;border-color:#ececf0">
+                Choose files (.skill / SKILL.md)
+                <input type="file" id="uploadFileInput" multiple accept=".skill,.zip,.md,.py,.sh,.js,.ts,.json,.yaml,.yml,.txt" style="display:none">
+              </label>
+              <label class="btn secondary sm" style="cursor:pointer">
+                Choose folder
+                <input type="file" id="uploadDirInput" webkitdirectory directory multiple style="display:none">
+              </label>
+            </div>
+          </div>
+          <div id="uploadStatus" class="muted" style="font-family:var(--font-mono);font-size:11.5px;margin-top:10px">Or drag &amp; drop a <code>.skill</code>, <code>.zip</code>, or <code>SKILL.md</code> anywhere on this panel.</div>
         </div>
 
         <div class="hidden" id="textModeBox" style="background:#111114;border:1px solid var(--line);border-radius:2px;padding:12px">
@@ -1279,18 +1373,71 @@ tabButtons.forEach((btn, idx) => {
 });
 
 /* Scanner mode switch */
-document.getElementById("modeFolderBtn").onclick = () => {
-  document.getElementById("modeFolderBtn").classList.add("active");
-  document.getElementById("modeTextBtn").classList.remove("active");
-  document.getElementById("folderModeBox").classList.remove("hidden");
-  document.getElementById("textModeBox").classList.add("hidden");
-};
-document.getElementById("modeTextBtn").onclick = () => {
-  document.getElementById("modeTextBtn").classList.add("active");
-  document.getElementById("modeFolderBtn").classList.remove("active");
-  document.getElementById("textModeBox").classList.remove("hidden");
-  document.getElementById("folderModeBox").classList.add("hidden");
-};
+function setScanMode(mode){
+  document.getElementById("modeFolderBtn").classList.toggle("active", mode === "folder");
+  document.getElementById("modeUploadBtn")?.classList.toggle("active", mode === "upload");
+  document.getElementById("modeTextBtn").classList.toggle("active", mode === "text");
+  document.getElementById("folderModeBox").classList.toggle("hidden", mode !== "folder");
+  document.getElementById("uploadModeBox")?.classList.toggle("hidden", mode !== "upload");
+  document.getElementById("textModeBox").classList.toggle("hidden", mode !== "text");
+}
+document.getElementById("modeFolderBtn").onclick = () => setScanMode("folder");
+document.getElementById("modeUploadBtn").onclick = () => setScanMode("upload");
+document.getElementById("modeTextBtn").onclick = () => setScanMode("text");
+document.getElementById("backFolderFromUploadBtn")?.addEventListener("click", () => setScanMode("folder"));
+
+function fileToBase64(file){
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const res = String(reader.result || "");
+      const idx = res.indexOf(",");
+      resolve(idx >= 0 ? res.slice(idx + 1) : res);
+    };
+    reader.onerror = () => reject(reader.error || new Error("Read failed"));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function scanUploadedFiles(fileList){
+  const files = Array.from(fileList || []);
+  if(!files.length) return;
+  const st = document.getElementById("uploadStatus");
+  if(st) st.textContent = `Scanning ${files.length} uploaded file(s)...`;
+  try{
+    const payloadFiles = [];
+    for(const f of files.slice(0, 120)){
+      payloadFiles.push({
+        name: f.webkitRelativePath || f.name,
+        content_b64: await fileToBase64(f)
+      });
+    }
+    const r = await fetch("/api/scan-upload", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({files: payloadFiles})
+    });
+    const data = await r.json();
+    if(!r.ok){
+      showScanError(data.error || "Upload scan failed.");
+      if(st) st.textContent = data.error || "Upload scan failed.";
+      return;
+    }
+    renderScan(data.result, data.sarif);
+    if(st) st.textContent = `Scanned ${files.length} uploaded file(s) — ${data.result.verdict} (${data.result.risk_score}/100).`;
+  }catch(e){
+    showScanError("Upload scan failed: " + e.message);
+  }
+}
+
+document.getElementById("uploadFileInput")?.addEventListener("change", e => {
+  scanUploadedFiles(e.target.files);
+  e.target.value = "";
+});
+document.getElementById("uploadDirInput")?.addEventListener("change", e => {
+  scanUploadedFiles(e.target.files);
+  e.target.value = "";
+});
 
 function relPathOnly(p){
   const s = String(p || "").replace(/\\/g, "/");
@@ -2376,13 +2523,10 @@ if(scanPanel){
   scanPanel.addEventListener("drop", async e => {
     e.preventDefault();
     scanPanel.classList.remove("drop-active");
-    const file = e.dataTransfer?.files?.[0];
-    if(!file) return;
-    const content = await file.text();
-    document.getElementById("modeTextBtn").click();
-    document.getElementById("pasteFilename").value = file.name;
-    document.getElementById("pasteInput").value = content;
-    document.getElementById("scanTextBtn").click();
+    if(e.dataTransfer?.files?.length){
+      setScanMode("upload");
+      await scanUploadedFiles(e.dataTransfer.files);
+    }
   });
 }
 
@@ -2495,6 +2639,14 @@ class Handler(BaseHTTPRequestHandler):
                     "skill_trust": skill_trust(score, findings),
                     "findings": findings,
                 }
+                return self._send_json({"result": result, "sarif": to_sarif(result)})
+
+            elif path == "/api/scan-upload":
+                data = self._read_json()
+                try:
+                    result = _scan_uploaded_files(data.get("files") or [])
+                except ValueError as exc:
+                    return self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
                 return self._send_json({"result": result, "sarif": to_sarif(result)})
 
             elif path == "/api/llm-review":
