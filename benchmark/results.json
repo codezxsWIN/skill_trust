@@ -252,11 +252,11 @@
       "case": "mal-sudo",
       "group": "malicious",
       "label": "malicious",
-      "score": 25,
-      "verdict": "REVIEW",
+      "score": 50,
+      "verdict": "RISKY",
       "predicted": "malicious",
       "correct": true,
-      "finding_count": 1,
+      "finding_count": 2,
       "rules": [
         "SG-SHELL-001"
       ]

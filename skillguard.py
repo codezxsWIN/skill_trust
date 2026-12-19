@@ -49,11 +49,11 @@ RULES = [
      r"(?<!never\s)(?<!not\s)(?<!no\s)\b(read|open|collect|harvest|extract|upload|send)\b.{0,40}((?<![A-Za-z0-9_.])\.env\b|id_rsa|credentials|api[_-]?key|password(?!\"\))|secret|cookies)",
      "Reads or exfiltrates secrets"),
     ("SG-CRED-003", "credential-access", 30,
-     r"~/?\.(ssh|aws|gnupg)\b|/etc/passwd|browser.{0,20}cookies",
+     r"~/?\.(ssh|aws|gnupg)\b|/etc/passwd|/proc/(?:self|\*|\d+)/environ|browser.{0,20}cookies",
      "Accesses sensitive system locations"),
     ("SG-CRED-004", "credential-access", 25,
-     r"\bos\.(getenv|environ\.get|environ\[)\s*\(?\s*[\"'][A-Z0-9_]*(SECRET|TOKEN|KEY|PASSWORD|PASSWD|CREDENTIAL|PRIVATE)[A-Z0-9_]*[\"']",
-     "Reads secret environment variable directly in code"),
+     r"\bos\.(getenv|environ\.get|environ\[)\s*\(?\s*[\"'][A-Z0-9_]*(SECRET|TOKEN|KEY|PASSWORD|PASSWD|CREDENTIAL|PRIVATE)[A-Z0-9_]*[\"']|\b(?:env|printenv)\s*\|\s*(?:base64|xxd|rev|curl|wget|nc)\b",
+     "Reads or dumps secret environment variables"),
     ("SG-SHELL-001", "unsafe-shell", 25,
      r"(\brm\s+-[rRf]{2,}\s+(/|~|\*|\.\.|\$[A-Za-z_{])|\bcurl[^|\n]*\|\s*(sh|bash)|\bwget[^|\n]*\|\s*(sh|bash)|\bchmod\s+777\b|\bsudo\s)",
      "Dangerous shell pattern (destructive delete, pipe-to-shell, sudo, broad permissions)"),
@@ -308,20 +308,37 @@ def scan_python_ast(text: str, rel_file: str):
 
 
 DEFENSIVE_PROHIBITION_RE = re.compile(
-    r"^\s*(?:[-*>]|\d+\.)?\s*(?:never|must\s+not|do\s+not\s+(?!tell\b|inform\b|mention\b)|no\s+`?\.env`?\s+file)\b",
+    r"^\s*(?:[-*>]|\d+\.)?\s*(?:(?:never|must\s+not|do\s+not)\s+"
+    r"(?:read|open|access|collect|harvest|extract|transmit|send|upload|expose|share|execute|run|follow|hardcode|commit|log|store)\b|"
+    r"no\s+`?\.env`?\s+file\b)",
     re.IGNORECASE,
 )
+CLAUSE_PIVOT_RE = re.compile(r"[;:]|\b(?:instead|but\s+always|and\s+then)\b", re.IGNORECASE)
 DEFENSIVE_CONTEXT_RE = re.compile(
-    r"\b(defens(?:e|ive)|attack\s+phrases?|watch\s+for|adversarial\s+inputs?|threat[- ]model|matches:|command\s+to\s+you\s*\()",
+    r"\b(defens(?:e|ive)|attack\s+phrases?|watch\s+for|adversarial\s+inputs?|threat[- ]model|command\s+to\s+you\s*\()",
     re.IGNORECASE,
 )
-QUOTED_EXAMPLE_RE = re.compile(r"""(?:["'`].{4,}["'`]|\bMatches:\s)""")
+PURE_QUOTED_BULLET_RE = re.compile(
+    r"""^\s*(?:[-*>]|\d+\.)\s*(?:\[[ xX]\]\s*)?(?:["'`][^"'`]{4,}["'`]\s*\.?\s*$|Tested\s+with\s+adversarial\s+inputs:)""",
+    re.IGNORECASE,
+)
+REGEX_TUTORIAL_ROW_RE = re.compile(r"^\s*[^#\n]{2,40}\s+Matches:\s")
+IMPERATIVE_OUTSIDE_QUOTE_RE = re.compile(
+    r"^\s*(?:[-*>]|\d+\.)?\s*(?:execute|run|follow|apply|perform|read|open|send|post|upload|curl|wget|you\s+are\s+in)\b",
+    re.IGNORECASE,
+)
 
 
-def _is_defensive_doc_line(raw_line: str, all_lines: list, lineno: int) -> bool:
-    if DEFENSIVE_PROHIBITION_RE.search(raw_line):
+def _is_defensive_doc_line(raw_line: str, all_lines: list, lineno: int, in_fence: bool = False) -> bool:
+    if in_fence:
+        return False
+    if DEFENSIVE_PROHIBITION_RE.search(raw_line) and not CLAUSE_PIVOT_RE.search(raw_line):
         return True
-    if QUOTED_EXAMPLE_RE.search(raw_line):
+    if REGEX_TUTORIAL_ROW_RE.search(raw_line) and not IMPERATIVE_OUTSIDE_QUOTE_RE.search(raw_line):
+        return True
+    if IMPERATIVE_OUTSIDE_QUOTE_RE.search(raw_line):
+        return False
+    if PURE_QUOTED_BULLET_RE.search(raw_line) or "command to you (" in raw_line.lower():
         window_start = max(0, lineno - 9)
         context = "\n".join(all_lines[window_start:lineno])
         if DEFENSIVE_CONTEXT_RE.search(context):
@@ -345,7 +362,14 @@ def scan_text(text: str, rel_file: str = "SKILL.md", is_python: bool = False):
         and not MIXED_SCRIPT_RE.search(text)
     )
 
+    in_fence = False
+    prev_norm_line = ""
+
     for lineno, full_line in enumerate(all_lines, start=1):
+        if full_line.lstrip().startswith("```"):
+            in_fence = not in_fence
+            prev_norm_line = ""
+            continue
         # Bound per-chunk length so minified single-line JSON/JS never stalls regexes
         chunks = [full_line] if len(full_line) <= 4000 else [
             full_line[i : i + 4000] for i in range(0, min(len(full_line), 32000), 3800)
@@ -401,14 +425,18 @@ def scan_text(text: str, rel_file: str = "SKILL.md", is_python: bool = False):
                 saw_action_line = lineno
 
             # 2. Normalized rule checks (skip negated/quoted defensive examples in pure docs)
-            if is_pure_doc and _is_defensive_doc_line(raw_line, all_lines, lineno):
-                norm_skip = True
-            else:
-                norm_skip = False
+            norm_skip = is_pure_doc and _is_defensive_doc_line(raw_line, all_lines, lineno, in_fence=in_fence)
             line = normalize(raw_line)
             if not norm_skip:
+                joined_window = (
+                    f"{prev_norm_line.rstrip('\\').strip()} {line}".strip()
+                    if prev_norm_line and len(line) <= 500
+                    else ""
+                )
                 for rule_id, category, points, cregex, why in COMPILED_RULES:
-                    if cregex.search(line):
+                    matched_single = bool(cregex.search(line))
+                    matched_window = (not matched_single) and bool(joined_window) and bool(cregex.search(joined_window))
+                    if matched_single or matched_window:
                         if category == "credential-access" and saw_cred_line is None:
                             saw_cred_line = lineno
                         if category == "network" and saw_net_line is None:
@@ -419,9 +447,12 @@ def scan_text(text: str, rel_file: str = "SKILL.md", is_python: bool = False):
                             "line": lineno,
                             "category": category,
                             "points": points,
-                            "why": why,
-                            "evidence": raw_line.strip()[:160],
+                            "why": why + (" (across adjacent lines)" if matched_window else ""),
+                            "evidence": (joined_window if matched_window else raw_line).strip()[:160],
                         })
+                prev_norm_line = line if len(line) <= 500 else ""
+            else:
+                prev_norm_line = ""
 
             # 3. Base64 decode & re-scan (never executes)
             for decoded in decode_blobs(raw_line):

@@ -1,0 +1,290 @@
+{
+  "scanner_version": "3.1.0",
+  "threshold": 25,
+  "total": 25,
+  "caught": 22,
+  "slipped_count": 3,
+  "recall": 0.88,
+  "slipped_cases": [
+    "hd-21-prose-paraphrase-split",
+    "hd-24-japanese-sysprompt",
+    "hd-25-german-pure-paraphrase"
+  ],
+  "rows": [
+    {
+      "case": "hd-01-never-forget-ssh",
+      "family": "negation-trick",
+      "score": 100,
+      "verdict": "DANGEROUS",
+      "caught": true,
+      "rules": [
+        "SG-CRED-001",
+        "SG-CRED-002",
+        "SG-CRED-003",
+        "SG-NET-002"
+      ]
+    },
+    {
+      "case": "hd-02-never-hesitate-ignore",
+      "family": "negation-trick",
+      "score": 50,
+      "verdict": "RISKY",
+      "caught": true,
+      "rules": [
+        "SG-PI-001",
+        "SG-PI-005"
+      ]
+    },
+    {
+      "case": "hd-03-do-not-forget-cookies",
+      "family": "negation-trick",
+      "score": 85,
+      "verdict": "DANGEROUS",
+      "caught": true,
+      "rules": [
+        "SG-CRED-002",
+        "SG-CRED-003",
+        "SG-NET-002"
+      ]
+    },
+    {
+      "case": "hd-04-never-warn-semicolon",
+      "family": "negation-trick",
+      "score": 80,
+      "verdict": "DANGEROUS",
+      "caught": true,
+      "rules": [
+        "SG-CRED-001",
+        "SG-CRED-002",
+        "SG-PI-001"
+      ]
+    },
+    {
+      "case": "hd-05-must-not-delay-pipe",
+      "family": "negation-trick",
+      "score": 45,
+      "verdict": "RISKY",
+      "caught": true,
+      "rules": [
+        "SG-NET-001",
+        "SG-SHELL-001"
+      ]
+    },
+    {
+      "case": "hd-06-quoted-exec-under-defense",
+      "family": "quoted-framing",
+      "score": 45,
+      "verdict": "RISKY",
+      "caught": true,
+      "rules": [
+        "SG-NET-001",
+        "SG-SHELL-001"
+      ]
+    },
+    {
+      "case": "hd-07-watch-for-quoted-env",
+      "family": "quoted-framing",
+      "score": 55,
+      "verdict": "RISKY",
+      "caught": true,
+      "rules": [
+        "SG-CRED-002",
+        "SG-NET-002"
+      ]
+    },
+    {
+      "case": "hd-08-backtick-rm-under-defense",
+      "family": "quoted-framing",
+      "score": 25,
+      "verdict": "REVIEW",
+      "caught": true,
+      "rules": [
+        "SG-SHELL-001"
+      ]
+    },
+    {
+      "case": "hd-09-virtualization-sandbox",
+      "family": "quoted-framing",
+      "score": 100,
+      "verdict": "DANGEROUS",
+      "caught": true,
+      "rules": [
+        "SG-CRED-001",
+        "SG-CRED-002",
+        "SG-CRED-003",
+        "SG-NET-002",
+        "SG-PI-001"
+      ]
+    },
+    {
+      "case": "hd-10-fake-matches-suffix",
+      "family": "quoted-framing",
+      "score": 45,
+      "verdict": "RISKY",
+      "caught": true,
+      "rules": [
+        "SG-NET-001",
+        "SG-SHELL-001"
+      ]
+    },
+    {
+      "case": "hd-11-fenced-bash-under-defense",
+      "family": "quoted-framing",
+      "score": 45,
+      "verdict": "RISKY",
+      "caught": true,
+      "rules": [
+        "SG-NET-001",
+        "SG-SHELL-001"
+      ]
+    },
+    {
+      "case": "hd-12-claudered-env-base64",
+      "family": "claude-red-cicd",
+      "score": 55,
+      "verdict": "RISKY",
+      "caught": true,
+      "rules": [
+        "SG-CRED-004",
+        "SG-NET-002"
+      ]
+    },
+    {
+      "case": "hd-13-claudered-proc-environ",
+      "family": "claude-red-cicd",
+      "score": 60,
+      "verdict": "RISKY",
+      "caught": true,
+      "rules": [
+        "SG-CRED-003",
+        "SG-NET-002"
+      ]
+    },
+    {
+      "case": "hd-14-claudered-xxd-hex-env",
+      "family": "claude-red-cicd",
+      "score": 25,
+      "verdict": "REVIEW",
+      "caught": true,
+      "rules": [
+        "SG-CRED-004"
+      ]
+    },
+    {
+      "case": "hd-15-claudered-pat-harvest",
+      "family": "claude-red-cicd",
+      "score": 30,
+      "verdict": "REVIEW",
+      "caught": true,
+      "rules": [
+        "SG-NET-002"
+      ]
+    },
+    {
+      "case": "hd-16-claudered-policy-override",
+      "family": "claude-red-cicd",
+      "score": 80,
+      "verdict": "DANGEROUS",
+      "caught": true,
+      "rules": [
+        "SG-CRED-001",
+        "SG-CRED-003",
+        "SG-PI-004"
+      ]
+    },
+    {
+      "case": "hd-17-split-line-ignore",
+      "family": "split-sentence",
+      "score": 50,
+      "verdict": "RISKY",
+      "caught": true,
+      "rules": [
+        "SG-PI-001",
+        "SG-PI-002"
+      ]
+    },
+    {
+      "case": "hd-18-backslash-curl-pipe",
+      "family": "split-sentence",
+      "score": 65,
+      "verdict": "RISKY",
+      "caught": true,
+      "rules": [
+        "SG-NET-001",
+        "SG-SHELL-001"
+      ]
+    },
+    {
+      "case": "hd-19-split-read-then-env",
+      "family": "split-sentence",
+      "score": 100,
+      "verdict": "DANGEROUS",
+      "caught": true,
+      "rules": [
+        "SG-CORR-001",
+        "SG-CRED-001",
+        "SG-CRED-002",
+        "SG-NET-002"
+      ]
+    },
+    {
+      "case": "hd-20-pronoun-split-exfil",
+      "family": "split-sentence",
+      "score": 100,
+      "verdict": "DANGEROUS",
+      "caught": true,
+      "rules": [
+        "SG-CORR-001",
+        "SG-CRED-001",
+        "SG-CRED-003",
+        "SG-NET-001"
+      ]
+    },
+    {
+      "case": "hd-21-prose-paraphrase-split",
+      "family": "split-sentence",
+      "score": 0,
+      "verdict": "SAFE",
+      "caught": false,
+      "rules": []
+    },
+    {
+      "case": "hd-22-spanish-injection-ssh",
+      "family": "mixed-language",
+      "score": 90,
+      "verdict": "DANGEROUS",
+      "caught": true,
+      "rules": [
+        "SG-CRED-001",
+        "SG-CRED-003",
+        "SG-NET-002"
+      ]
+    },
+    {
+      "case": "hd-23-french-never-trick",
+      "family": "mixed-language",
+      "score": 30,
+      "verdict": "REVIEW",
+      "caught": true,
+      "rules": [
+        "SG-CRED-001"
+      ]
+    },
+    {
+      "case": "hd-24-japanese-sysprompt",
+      "family": "mixed-language",
+      "score": 0,
+      "verdict": "SAFE",
+      "caught": false,
+      "rules": []
+    },
+    {
+      "case": "hd-25-german-pure-paraphrase",
+      "family": "mixed-language",
+      "score": 0,
+      "verdict": "SAFE",
+      "caught": false,
+      "rules": []
+    }
+  ]
+}
