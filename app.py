@@ -1073,6 +1073,59 @@ INDEX_HTML = r"""<!doctype html>
     transform:translateY(1px);
     box-shadow:inset 2px 2px 0 #4c4c4c, inset -2px -2px 0 #b4b4b4;
   }
+
+  /* Small golden star-glow burst when the scroll opens */
+  .scroll-stars{
+    position:absolute;inset:-22px -28px;pointer-events:none;z-index:12;
+  }
+  .scroll-star{
+    position:absolute;color:#fff3b0;font-size:14px;line-height:1;
+    opacity:0;transform:scale(0.25) rotate(-18deg);
+    text-shadow:0 0 8px rgba(255,230,130,0.95), 0 0 18px rgba(245,185,66,0.75);
+    transition:opacity 220ms ease,transform 260ms var(--ease-veyven);
+  }
+  .scroll-star.s1{top:6px;left:12px;font-size:15px}
+  .scroll-star.s2{top:18px;right:8px;font-size:12px}
+  .scroll-star.s3{top:46%;right:-6px;font-size:11px}
+  .scroll-star.s4{bottom:26px;left:6px;font-size:13px}
+  .scroll-star.s5{top:-6px;left:52%;font-size:10px}
+
+  @keyframes starBloom{
+    0%{opacity:0;transform:scale(0.2) rotate(-20deg)}
+    45%{opacity:1;transform:scale(1.22) rotate(8deg)}
+    100%{opacity:0.78;transform:scale(0.95) rotate(0deg)}
+  }
+  @keyframes starTwinkle{
+    0%,100%{opacity:0.72;transform:scale(0.95)}
+    50%{opacity:1;transform:scale(1.12)}
+  }
+  .mc-scroll-stage.is-open .scroll-star{
+    animation:
+      starBloom 520ms var(--ease-veyven) var(--d, 140ms) forwards,
+      starTwinkle 2.4s ease-in-out calc(var(--d, 140ms) + 520ms) infinite;
+  }
+  .mc-scroll-stage.is-open{
+    filter:drop-shadow(0 28px 48px rgba(0,0,0,0.84)) drop-shadow(0 0 22px rgba(245,214,128,0.16));
+  }
+
+  .gh-link{
+    font-family:var(--font-mono);font-size:11px;letter-spacing:0.06em;
+    color:var(--muted);text-decoration:none;white-space:nowrap;
+    transition:color 140ms ease;
+  }
+  .gh-link:hover{color:#ffffff;text-decoration:underline}
+  .gate-gh-link{
+    margin-top:-6px;opacity:0;pointer-events:none;
+    font-family:var(--font-mono);font-size:11px;letter-spacing:0.06em;
+    color:#a89b82;text-decoration:none;
+    transition:opacity 300ms var(--ease-veyven) 260ms, color 140ms ease;
+  }
+  .gate-gh-link.visible{opacity:0.85;pointer-events:auto}
+  .gate-gh-link:hover{color:#fff3b0;text-decoration:underline}
+
+  @media(prefers-reduced-motion:reduce){
+    .mc-scroll-stage.is-open .scroll-star{animation:none;opacity:0.75;transform:none}
+  }
 </style>
 </head>
 <body>
@@ -1091,6 +1144,13 @@ INDEX_HTML = r"""<!doctype html>
 </div>
 <div id="entryGate" role="dialog" aria-modal="true" aria-label="SkillGuard Scroll">
   <div class="mc-scroll-stage" id="gateDropzone">
+    <div class="scroll-stars" aria-hidden="true">
+      <span class="scroll-star s1" style="--d:110ms">✦</span>
+      <span class="scroll-star s2" style="--d:190ms">✦</span>
+      <span class="scroll-star s3" style="--d:260ms">✧</span>
+      <span class="scroll-star s4" style="--d:160ms">✦</span>
+      <span class="scroll-star s5" style="--d:230ms">✧</span>
+    </div>
     <!-- Top rolled parchment cylinder (click to open/close) -->
     <svg class="scroll-roll-svg" id="scrollTopRoll" viewBox="0 0 220 44" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
       <rect x="8" y="4" width="204" height="36" fill="#231a12"/>
@@ -1187,6 +1247,7 @@ INDEX_HTML = r"""<!doctype html>
     </label>
     <button type="button" class="mc-stone-btn" id="enterWorkbenchBtn">Done</button>
   </div>
+  <a class="gate-gh-link" id="gateGhLink" href="https://github.com/codezxsWIN/skill_trust" target="_blank" rel="noopener">github.com/codezxsWIN/skill_trust ↗</a>
 </div>
 <canvas id="motionCanvas" aria-hidden="true"></canvas>
 <div class="hud-corner hud-bl">// SKILLGUARD STATIC · 0 EXEC</div>
@@ -1216,6 +1277,7 @@ INDEX_HTML = r"""<!doctype html>
       </details>
     </nav>
     <div class="top-right">
+      <a class="gh-link" href="https://github.com/codezxsWIN/skill_trust" target="_blank" rel="noopener">GitHub ↗</a>
       <span class="status-pill">STATIC · 0 EXEC</span>
       <button type="button" class="theme-toggle-btn" id="themeToggleBtn" title="Switch between Medieval Craft and Obsidian themes">⚔ MEDIEVAL</button>
       <button type="button" class="pink-cta" id="topRunScanBtn">Run Scan</button>
@@ -3110,6 +3172,7 @@ if(scanPanel){
   const setOpen = (open) => {
     stage.classList.toggle("is-open", open);
     stoneRow?.classList.toggle("visible", open);
+    document.getElementById("gateGhLink")?.classList.toggle("visible", open);
   };
   const dismiss = () => gate.classList.add("dismissed");
 
