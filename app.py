@@ -465,22 +465,31 @@ INDEX_HTML = r"""<!doctype html>
   .actions-popover .btn:hover{background:#303030}
 
   /* Secondary tabs */
-  .panel{background:var(--surface);border:1px solid var(--line);border-radius:2px;padding:18px;min-width:0}
-  .panel h2{margin:0;font-size:15px;font-weight:600;color:var(--text)}
-  .panel h3{margin:0;font-family:var(--font-mono);font-size:11.5px;text-transform:uppercase;color:var(--muted)}
+  .panel{background:#111114;border:1px solid var(--line);border-radius:2px;padding:18px;min-width:0}
+  .panel h2{margin:0;font-size:15px;font-weight:600;letter-spacing:-0.015em;color:var(--text)}
+  .panel h3{margin:0;font-family:var(--font-mono);font-size:11px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted)}
   .muted{color:var(--muted)}
   .num{font-variant-numeric:tabular-nums}
   .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   .between{justify-content:space-between}
-  .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-  .kpi-card{background:var(--surface);border:1px solid var(--line);border-radius:2px;padding:14px;min-width:0}
-  .kpi-title{font-family:var(--font-mono);font-size:11px;color:var(--muted)}
-  .kpi-value{font-family:var(--font-mono);font-size:24px;font-weight:700;color:var(--text);margin:4px 0;font-variant-numeric:tabular-nums}
-  .kpi-note{font-size:12px;color:var(--muted)}
-  .two-col,.split-equal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+  .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+  .kpi-card{
+    background:#111114;border:1px solid var(--line);border-radius:2px;padding:14px 16px;min-width:0;
+    display:flex;flex-direction:column;justify-content:space-between;
+  }
+  .kpi-title{font-family:var(--font-mono);font-size:10.5px;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted)}
+  .kpi-value{font-family:var(--font-mono);font-size:26px;font-weight:700;letter-spacing:-0.02em;color:var(--text);margin:6px 0 4px;line-height:1;font-variant-numeric:tabular-nums}
+  .kpi-note{font-size:11.5px;color:var(--muted)}
+  .two-col,.split-equal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
   .seg{display:inline-flex;background:#09090b;border:1px solid var(--line);border-radius:2px;padding:2px}
-  .seg button{appearance:none;background:transparent;border:0;border-radius:2px;padding:5px 12px;cursor:pointer;font-family:var(--font-mono);font-size:11.5px;color:var(--muted)}
-  .seg button.active{background:var(--pink);color:#161616;font-weight:700}
+  .seg button{appearance:none;background:transparent;border:0;border-radius:2px;padding:5px 12px;cursor:pointer;font-family:var(--font-mono);font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);transition:all 150ms var(--ease-veyven)}
+  .seg button:hover{color:var(--text)}
+  .seg button.active{background:#1b1b22;color:#ffffff;font-weight:600}
+  .nowrap-code{white-space:nowrap;font-family:var(--font-mono);font-size:11px;padding:1px 5px;border:1px solid var(--line);border-radius:2px;color:var(--muted);display:inline-block;margin:1px 2px 1px 0}
+  .mut-bar-wrap{display:inline-flex;align-items:center;gap:8px}
+  .mut-track{width:54px;height:3px;background:#23232a;overflow:hidden;display:inline-block}
+  .mut-fill{height:100%;display:block;transition:width 420ms var(--ease-veyven)}
+  section[role="tabpanel"]:not(.hidden){animation:rowStagger 260ms var(--ease-veyven) both}
   .field{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
   label{font-family:var(--font-mono);font-size:11px;color:var(--muted)}
   input[type=text],input[type=password],input[type=url],textarea,select{
@@ -1191,7 +1200,7 @@ let state = {
   overview: null,
   corpus: null,
   corpusSegment: "general",
-  corpusLimit: 150,
+  corpusLimit: 50,
   openapi: null,
   events: [],
   suite: "core",
@@ -1748,26 +1757,26 @@ function renderCorpus(){
       if(!hay.includes(q)) return false;
     }
     return true;
-  });
+  }).sort((a, b) => (b.risk_score - a.risk_score) || String(a.name).localeCompare(String(b.name)));
 
   document.getElementById("corpusFilterMeta").textContent =
-    `${filtered.length} matching skill(s) — select any row to inspect in Scanner`;
+    `${filtered.length} matching skill(s) (riskiest first) — click any row to inspect`;
 
   const shown = filtered.slice(0, state.corpusLimit);
   if(!shown.length){
     document.getElementById("corpusBody").innerHTML = `<tr><td colspan="8" class="empty-state">No skills match the selected filters.</td></tr>`;
   }else{
-    document.getElementById("corpusBody").innerHTML = shown.map(s => {
+    document.getElementById("corpusBody").innerHTML = shown.map((s, idx) => {
       const st = s.skill_trust || {};
-      return `<tr class="clickable" tabindex="0" data-path="${esc(s.path)}">
+      return `<tr class="clickable stagger-in" style="--i:${Math.min(idx, 12)}" tabindex="0" data-path="${esc(s.path)}">
         <td><span class="pill ${gradeClass(st.grade)}">${esc(st.grade)}</span></td>
         <td class="num"><b>${st.trust_score ?? 0}</b></td>
         <td><code>${esc(s.name)}</code></td>
         <td>${esc(s.repo || "local")}</td>
-        <td class="num">${s.risk_score}</td>
+        <td class="num" style="color:${s.risk_score>=25?'var(--flag-orange)':'var(--muted)'}">${s.risk_score}</td>
         <td class="num">${st.evasion_count ?? 0}</td>
         <td class="num">${st.credential_risk ?? 0}</td>
-        <td>${(s.rules || []).slice(0,4).map(r => `<code class="nowrap-code">${esc(r)}</code>`).join(" ") || '<span class="muted">Clean</span>'}</td>
+        <td>${(s.rules || []).slice(0,4).map(r => `<code class="nowrap-code">${esc(r)}</code>`).join("") || '<span class="muted">Clean</span>'}</td>
       </tr>`;
     }).join("");
     document.querySelectorAll("#corpusBody tr.clickable").forEach(tr => {
@@ -1787,13 +1796,13 @@ function renderCorpus(){
 document.querySelectorAll("[data-seg]").forEach(b => b.onclick = () => {
   document.querySelectorAll("[data-seg]").forEach(x => x.classList.toggle("active", x === b));
   state.corpusSegment = b.dataset.seg;
-  state.corpusLimit = 150;
+  state.corpusLimit = 50;
   renderCorpus();
 });
-document.getElementById("gradeFilter").onchange = () => { state.corpusLimit = 150; renderCorpus(); };
-document.getElementById("repoFilter").onchange = () => { state.corpusLimit = 150; renderCorpus(); };
-document.getElementById("corpusSearch").oninput = () => { state.corpusLimit = 150; renderCorpus(); };
-document.getElementById("showMoreCorpusBtn").onclick = () => { state.corpusLimit += 150; renderCorpus(); };
+document.getElementById("gradeFilter").onchange = () => { state.corpusLimit = 50; renderCorpus(); };
+document.getElementById("repoFilter").onchange = () => { state.corpusLimit = 50; renderCorpus(); };
+document.getElementById("corpusSearch").oninput = () => { state.corpusLimit = 50; renderCorpus(); };
+document.getElementById("showMoreCorpusBtn").onclick = () => { state.corpusLimit += 50; renderCorpus(); };
 document.getElementById("refreshCorpusBtn").onclick = loadCorpus;
 
 /* Competitors tab */
@@ -2040,14 +2049,15 @@ async function loadMutations(){
     }
     const ci = data.overall_ci95 || [0, 0];
     overall.textContent = `${data.total_detected}/${data.total_trials} (${(data.overall_recall*100).toFixed(1)}%, CI ${(ci[0]*100).toFixed(1)}–${(ci[1]*100).toFixed(1)}%)`;
-    body.innerHTML = data.results.map(row => {
+    body.innerHTML = data.results.map((row, idx) => {
       const rci = row.ci95 || [0, 0];
       const rules = (row.top_rules || []).map(([id, c]) => `<span class="rule-chip">${esc(id)} &times;${c}</span>`).join("") || "—";
-      const cls = row.recall >= 0.8 ? "var(--color-safe-fg)" : row.recall > 0 ? "var(--color-review-fg)" : "var(--color-danger-fg)";
-      return `<tr>
+      const pct = Math.round(row.recall * 100);
+      const col = row.recall >= 0.8 ? "#ececf0" : row.recall > 0 ? "#e5b567" : "var(--flag-orange)";
+      return `<tr class="stagger-in" style="--i:${idx}">
         <td><code>${esc(row.technique)}</code></td>
         <td class="num">${row.detected}/${row.total}</td>
-        <td class="num" style="color:${cls};font-weight:650">${(row.recall*100).toFixed(1)}%</td>
+        <td class="num"><span class="mut-bar-wrap"><span class="mut-track"><span class="mut-fill" style="width:${pct}%;background:${col}"></span></span><b style="color:${col}">${(row.recall*100).toFixed(1)}%</b></span></td>
         <td class="ci-cell">[${(rci[0]*100).toFixed(1)}%, ${(rci[1]*100).toFixed(1)}%]</td>
         <td><div class="rule-chips">${rules}</div></td>
       </tr>`;
