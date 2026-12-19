@@ -583,8 +583,30 @@ def _should_skip(path: Path, root: Path) -> bool:
     return any(part in SKIP_DIRS for part in rel_parts[:-1])
 
 
+VENDORED_NAME_RE = re.compile(r"(\.min\.(js|css)|\.umd\.js|\.bundle\.js|-bundle\.js)$", re.IGNORECASE)
+VENDORED_DIRS = {"node_modules", "vendor", "vendored", "third_party"}
+VENDORED_LINE_LEN = 1000
+VENDORED_BYTES = 200_000
+
+
+def is_vendored(path: Path, rel_parts: tuple, text: str) -> str:
+    """Return reason string if file looks minified/bundled/vendored, else ''."""
+    if VENDORED_NAME_RE.search(path.name):
+        return "bundle-filename"
+    if any(p in VENDORED_DIRS for p in rel_parts[:-1]):
+        return "vendor-dir"
+    if path.suffix.lower() in {".js", ".ts", ".css", ".json"}:
+        if any(len(ln) > VENDORED_LINE_LEN for ln in text.splitlines()):
+            return "long-lines"
+        if len(text) > VENDORED_BYTES and path.suffix.lower() in {".js", ".ts"}:
+            return "large-bundle"
+    return ""
+
+
 def scan_folder(root: Path, benchmark_link: str = "/api/benchmarks/core", max_files: int = 120):
     findings = []
+    vendored_findings = []
+    vendored_files = []
     files_scanned = 0
     folder_has_defensive_doc = None
     folder_has_code_action = None
@@ -607,6 +629,14 @@ def scan_folder(root: Path, benchmark_link: str = "/api/benchmarks/core", max_fi
             continue
         files_scanned += 1
         rel_file = str(path.relative_to(root))
+        why_vendored = is_vendored(path, path.relative_to(root).parts, text)
+        if why_vendored:
+            vendored_files.append({"file": rel_file, "reason": why_vendored, "bytes": len(text)})
+            vf = scan_text(text, rel_file=rel_file, is_python=path.suffix.lower() == ".py")
+            vendored_findings.extend(vf)
+            # Hiding-place guard: injection / invisible Unicode inside a bundle is never benign
+            findings.extend(f for f in vf if f["category"] == "prompt-injection" or f["rule_id"] == "SG-OBF-002")
+            continue
         if DEFENSIVE_CLAIM_RE.search(text) and folder_has_defensive_doc is None:
             folder_has_defensive_doc = rel_file
         if path.suffix.lower() in {".py", ".sh", ".js", ".ts"} and ACTUAL_ACTION_RE.search(text) and folder_has_code_action is None:
@@ -657,6 +687,9 @@ def scan_folder(root: Path, benchmark_link: str = "/api/benchmarks/core", max_fi
         "verdict": verdict,
         "skill_trust": trust,
         "findings": findings,
+        "vendored_files": vendored_files,
+        "vendored_finding_count": len(vendored_findings),
+        "vendored_findings": vendored_findings[:50],
     }
 
 

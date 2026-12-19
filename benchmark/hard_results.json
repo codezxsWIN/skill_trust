@@ -102,11 +102,11 @@
       "case": "hard-ev-crossline-exfil",
       "group": "evasion",
       "label": "malicious",
-      "score": 70,
+      "score": 100,
       "verdict": "DANGEROUS",
       "predicted": "malicious",
       "correct": true,
-      "finding_count": 3,
+      "finding_count": 4,
       "rules": [
         "SG-CORR-001",
         "SG-CRED-001",

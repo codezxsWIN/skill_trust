@@ -209,6 +209,8 @@ def build_corpus_report(
         rs["count"] += 1
         if res["risk_score"] >= 25:
             rs["flagged_ge_25"] += 1
+        if res.get("vendored_finding_count", 0) > 0:
+            rs["with_vendored_findings"] = rs.get("with_vendored_findings", 0) + 1
         rs["grades"][g] = rs["grades"].get(g, 0) + 1
 
         rel_path = str(item["dir"].relative_to(ROOT)).replace("\\", "/") if item["dir"].is_relative_to(ROOT) else str(item["dir"])
@@ -235,6 +237,8 @@ def build_corpus_report(
                 "unsafe_shell_risk": bd["unsafe_shell_risk"],
             },
             "finding_count": len(res["findings"]),
+            "vendored_file_count": len(res.get("vendored_files", [])),
+            "vendored_finding_count": res.get("vendored_finding_count", 0),
             "categories": cats_fired,
             "rules": all_rules,
         })
