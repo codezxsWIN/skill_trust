@@ -961,95 +961,82 @@ INDEX_HTML = r"""<!doctype html>
     box-shadow:inset 1px 1px 0 #5e5140, inset -1px -1px 0 #17140f;
   }
 
-  /* === PRE-LOAD MINECRAFT PARCHMENT SCROLL GATE === */
+  /* === PRE-LOAD MINECRAFT PARCHMENT SCROLL GATE (SLEEK) === */
   #entryGate{
     position:fixed;inset:0;z-index:160;
     background:
-      radial-gradient(ellipse 55% 65% at 50% 48%, rgba(58,41,24,0.88) 0%, rgba(24,17,11,0.96) 62%, #0c0907 100%);
+      radial-gradient(ellipse 46% 58% at 50% 46%, rgba(44,35,25,0.52) 0%, rgba(13,12,11,0.97) 64%, #09090b 100%);
     display:flex;flex-direction:column;align-items:center;justify-content:center;
-    gap:22px;padding:24px;
-    transition:opacity 440ms var(--ease-veyven),visibility 440ms var(--ease-veyven);
+    gap:20px;padding:24px;
+    transition:opacity 420ms var(--ease-veyven),visibility 420ms var(--ease-veyven);
   }
   #entryGate.dismissed{opacity:0;visibility:hidden;pointer-events:none}
 
   .mc-scroll-wrap{
-    position:relative;width:min(440px, 92vw);
-    filter:drop-shadow(0 26px 40px rgba(0,0,0,0.72));
-    transition:transform 220ms var(--ease-veyven);
+    position:relative;width:min(380px, 88vw);
+    filter:drop-shadow(0 28px 48px rgba(0,0,0,0.82));
+    transition:transform 260ms var(--ease-veyven),filter 260ms var(--ease-veyven);
+    cursor:pointer;
   }
-  .mc-scroll-wrap.over{transform:scale(1.02)}
+  .mc-scroll-wrap:hover{transform:translateY(-3px)}
+  .mc-scroll-wrap.over{
+    transform:scale(1.025);
+    filter:drop-shadow(0 28px 54px rgba(0,0,0,0.9)) drop-shadow(0 0 18px rgba(239,226,178,0.28));
+  }
   .mc-scroll-svg{
     display:block;width:100%;height:auto;image-rendering:pixelated;
     pointer-events:none;user-select:none;
   }
 
-  /* Crisp black pixel ink positioned cleanly inside the parchment body */
   .mc-scroll-ink{
     position:absolute;
-    top:6.5%;left:15.5%;right:17.5%;bottom:18%;
+    top:8%;left:17%;right:19%;bottom:20%;
     display:flex;flex-direction:column;justify-content:space-between;
-    color:#141210;
+    color:#17130f;
     font-family:"Cascadia Mono","JetBrains Mono",ui-monospace,Consolas,monospace;
-    font-size:14.5px;line-height:1.42;letter-spacing:-0.01em;
+    font-size:13.5px;line-height:1.52;letter-spacing:-0.01em;
     text-align:left;
   }
   .mc-scroll-top{
-    text-align:right;font-size:13.5px;font-weight:700;color:#1a1612;
+    text-align:right;font-size:12.5px;font-weight:700;color:#241d15;
   }
   .mc-scroll-rule{
-    border:0;border-top:2px dashed #1a1612;margin:6px 0 10px;opacity:0.9;
+    border:0;border-top:2px dashed #241d15;margin:7px 0 0;opacity:0.8;
   }
   .mc-scroll-body{
-    flex:1;display:flex;flex-direction:column;gap:12px;justify-content:center;
+    flex:1;display:flex;flex-direction:column;gap:14px;justify-content:center;
+    padding:8px 0;
   }
-  .mc-scroll-body p{margin:0;color:#141210;font-weight:600}
-  .mc-scroll-url{
-    width:100%;background:rgba(20,18,16,0.07);
-    border:0;border-bottom:2px solid #2b2319;border-radius:0;
-    padding:5px 6px;color:#141210;font-family:inherit;font-size:12px;font-weight:600;
-  }
-  .mc-scroll-url::placeholder{color:#5e503c}
-  .mc-scroll-url:focus{outline:none;background:rgba(20,18,16,0.12);border-bottom-color:#000}
-  .mc-scroll-drop-hint{
-    font-size:11.5px;color:#544735;font-weight:600;
-  }
+  .mc-scroll-body p{margin:0;color:#17130f;font-weight:600}
+  .mc-scroll-muted{font-size:11.5px;color:#5c4e38;font-weight:600}
 
-  /* Classic Minecraft stone buttons underneath the scroll */
+  /* Two crisp Minecraft stone buttons — exact width of scroll */
   .mc-stone-row{
-    display:flex;align-items:center;justify-content:center;gap:12px;
-    width:min(440px, 92vw);
+    display:flex;align-items:center;justify-content:center;gap:10px;
+    width:min(380px, 88vw);
   }
   .mc-stone-btn{
-    flex:1;appearance:none;cursor:pointer;height:40px;padding:0 16px;
-    background:linear-gradient(180deg, #878787 0%, #757575 100%);
+    flex:1;appearance:none;cursor:pointer;height:38px;padding:0 14px;
+    background:linear-gradient(180deg, #868686 0%, #737373 100%);
     border:2px solid #000000;border-radius:0;
-    box-shadow:inset 2px 2px 0 #b8b8b8, inset -2px -3px 0 #4f4f4f;
+    box-shadow:inset 2px 2px 0 #b4b4b4, inset -2px -3px 0 #4c4c4c;
     color:#ffffff;
     font-family:"Cascadia Mono","JetBrains Mono",ui-monospace,Consolas,monospace;
-    font-size:14px;font-weight:700;letter-spacing:0.01em;
-    text-shadow:2px 2px 0 #3a3a3a;
-    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    font-size:13px;font-weight:700;
+    text-shadow:2px 2px 0 #383838;
+    display:inline-flex;align-items:center;justify-content:center;
     white-space:nowrap;user-select:none;
-    transition:filter 90ms ease,transform 60ms ease;
+    transition:background 100ms ease,transform 60ms ease;
   }
   .mc-stone-btn:hover{
-    background:linear-gradient(180deg, #7f8dc4 0%, #6875ab 100%);
-    box-shadow:inset 2px 2px 0 #a8b5e8, inset -2px -3px 0 #48527d;
+    background:linear-gradient(180deg, #7e8cc4 0%, #6673a8 100%);
+    box-shadow:inset 2px 2px 0 #a8b6eb, inset -2px -3px 0 #47517a;
     color:#ffffa0;
   }
   .mc-stone-btn:active{
     transform:translateY(1px);
-    box-shadow:inset 2px 2px 0 #4f4f4f, inset -2px -2px 0 #b8b8b8;
+    box-shadow:inset 2px 2px 0 #4c4c4c, inset -2px -2px 0 #b4b4b4;
   }
-  .mc-sub-links{
-    display:flex;align-items:center;gap:18px;
-    font-family:var(--font-mono);font-size:11.5px;color:#b8aa8f;
-  }
-  .mc-sub-link{
-    appearance:none;background:none;border:0;padding:0;cursor:pointer;
-    color:#d6c7a9;font-family:inherit;font-size:11.5px;text-decoration:underline;
-  }
-  .mc-sub-link:hover{color:#ffffff}
 </style>
 </head>
 <body>
@@ -1067,42 +1054,47 @@ INDEX_HTML = r"""<!doctype html>
   <div class="pre-label">SKILLGUARD // STATIC ENGINE</div>
 </div>
 <div id="entryGate" role="dialog" aria-modal="true" aria-label="SkillGuard Scroll">
-  <div class="mc-scroll-wrap" id="gateDropzone">
-    <!-- Crisp pixel-art Minecraft parchment scroll (warm cream, torn notches, top curl & rolled bottom) -->
-    <svg class="mc-scroll-svg" viewBox="0 0 220 270" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
+  <div class="mc-scroll-wrap" id="gateDropzone" title="Click or drop a .skill / SKILL.md file">
+    <svg class="mc-scroll-svg" viewBox="0 0 220 268" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
+      <!-- Outer crisp dark outline for pixel sharpness -->
+      <rect x="24" y="8" width="162" height="210" fill="#231a12"/>
+      <rect x="174" y="8" width="24" height="28" fill="#231a12"/>
+      <rect x="8" y="214" width="190" height="40" fill="#231a12"/>
+
       <!-- Top-right curled back flap -->
-      <rect x="176" y="10" width="20" height="24" fill="#5e3c2c"/>
+      <rect x="176" y="10" width="20" height="24" fill="#634030"/>
       <rect x="180" y="14" width="12" height="16" fill="#42291e"/>
-      <rect x="176" y="6" width="16" height="6" fill="#c7b27c"/>
+      <rect x="176" y="6" width="16" height="6" fill="#d4be86"/>
 
-      <!-- Main cream parchment body with pixel torn edges -->
+      <!-- Warm cream parchment sheet with subtle torn pixel notches -->
       <polygon points="
-        32,6 178,6 184,12 184,36 178,42 184,48 184,84 172,90 184,96
-        184,154 176,160 184,166 184,216 26,216 26,162 34,156 26,150
-        26,108 36,102 26,96 26,14
-      " fill="#efe2b2"/>
+        30,6 178,6 184,12 184,42 178,46 184,50 184,90 174,94 184,98
+        184,158 178,162 184,166 184,216 26,216 26,156 32,152 26,148
+        26,104 34,100 26,96 26,12
+      " fill="#f3e7bc"/>
 
-      <!-- Subtle parchment shading along left & right edges -->
-      <rect x="26" y="14" width="8" height="202" fill="#e2d198"/>
-      <rect x="176" y="12" width="8" height="204" fill="#decb8f"/>
-      <rect x="34" y="6" width="142" height="5" fill="#f7edc6"/>
+      <!-- Soft edge highlights & warm parchment depth -->
+      <rect x="30" y="6" width="146" height="5" fill="#fbf3d3"/>
+      <rect x="26" y="12" width="6" height="204" fill="#e6d59c"/>
+      <rect x="178" y="12" width="6" height="204" fill="#e0cc8f"/>
+      <rect x="26" y="210" width="158" height="6" fill="#d5be80"/>
 
-      <!-- Rolled bottom parchment cylinder -->
-      <rect x="12" y="216" width="168" height="34" fill="#e8d69c"/>
-      <rect x="12" y="216" width="168" height="7" fill="#f7edc6"/>
-      <rect x="12" y="241" width="168" height="9" fill="#cbb57b"/>
-      <rect x="10" y="220" width="6" height="26" fill="#decb8f"/>
+      <!-- Rolled bottom cylinder -->
+      <rect x="12" y="216" width="166" height="36" fill="#ead9a0"/>
+      <rect x="12" y="216" width="166" height="6" fill="#fbf3d3"/>
+      <rect x="12" y="242" width="166" height="10" fill="#c9b274"/>
+      <rect x="10" y="220" width="4" height="28" fill="#dcc78b"/>
 
-      <!-- Bottom-right spiral curl inside cylinder -->
-      <rect x="174" y="218" width="22" height="32" fill="#5e3c2c"/>
-      <rect x="178" y="222" width="14" height="24" fill="#3f261b"/>
-      <rect x="180" y="226" width="8" height="14" fill="#7a513c"/>
-      <rect x="182" y="230" width="4" height="6" fill="#2a1911"/>
+      <!-- Bottom-right spiral curl -->
+      <rect x="174" y="218" width="22" height="34" fill="#634030"/>
+      <rect x="178" y="222" width="14" height="26" fill="#3f261b"/>
+      <rect x="180" y="226" width="8" height="14" fill="#7d533e"/>
+      <rect x="182" y="230" width="4" height="6" fill="#291810"/>
 
       <!-- Tiny pixel arrow detail on bottom roll -->
-      <rect x="64" y="228" width="4" height="10" fill="#bba46a"/>
-      <rect x="60" y="230" width="12" height="4" fill="#bba46a"/>
-      <rect x="62" y="226" width="8" height="4" fill="#bba46a"/>
+      <rect x="64" y="230" width="4" height="10" fill="#b89f63"/>
+      <rect x="60" y="232" width="12" height="4" fill="#b89f63"/>
+      <rect x="62" y="228" width="8" height="4" fill="#b89f63"/>
     </svg>
 
     <div class="mc-scroll-ink">
@@ -1112,16 +1104,12 @@ INDEX_HTML = r"""<!doctype html>
       </div>
 
       <div class="mc-scroll-body">
-        <p>Drop a .skill or SKILL.md<br>scroll here to inspect it.</p>
-        <p>Zero code executes.<br>Static rules + AST check.</p>
-        <div>
-          <label for="gateUrlInput" class="sr-only">GitHub URL</label>
-          <input type="url" class="mc-scroll-url" id="gateUrlInput" placeholder="or paste GitHub URL + Enter">
-        </div>
-        <div class="mc-scroll-drop-hint">Drag &amp; drop any .skill / .zip / SKILL.md</div>
+        <p>Before an agent runs a<br>skill, inspect the scroll.</p>
+        <p>Drop a .skill archive or<br>SKILL.md anywhere here.</p>
+        <p class="mc-scroll-muted">Static check · zero exec</p>
       </div>
 
-      <hr class="mc-scroll-rule" style="margin:6px 0 0">
+      <hr class="mc-scroll-rule">
     </div>
   </div>
 
@@ -1131,14 +1119,6 @@ INDEX_HTML = r"""<!doctype html>
       Upload Scroll
       <input type="file" id="gateFileInput" multiple accept=".skill,.zip,.md,.py,.sh,.js,.ts,.json,.yaml,.yml,.txt" style="display:none">
     </label>
-  </div>
-
-  <div class="mc-sub-links">
-    <label class="mc-sub-link">
-      Upload whole folder
-      <input type="file" id="gateDirInput" webkitdirectory directory multiple style="display:none">
-    </label>
-    <button type="button" class="mc-sub-link" id="gateUrlBtn">Inspect URL</button>
   </div>
 </div>
 <canvas id="motionCanvas" aria-hidden="true"></canvas>
@@ -3076,6 +3056,7 @@ if(scanPanel){
   document.getElementById("gateDirInput")?.addEventListener("change", e => handleGateFiles(e.target.files));
 
   if(dz){
+    dz.addEventListener("click", () => document.getElementById("gateFileInput")?.click());
     dz.addEventListener("dragover", e => { e.preventDefault(); dz.classList.add("over"); });
     dz.addEventListener("dragleave", () => dz.classList.remove("over"));
     dz.addEventListener("drop", e => {
