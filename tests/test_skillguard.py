@@ -265,6 +265,21 @@ class TestSkillGuardEngine(unittest.TestCase):
             self.assertFalse(cal_ok["heldout_metrics_refused"])
             self.assertIsNotNone(cal_ok["after"]["heldout_test"])
 
+    def test_cohen_kappa_and_label_csv_roundtrip(self):
+        import label as label_mod
+        self.assertIsNone(label_mod.cohen_kappa([]))
+        self.assertAlmostEqual(label_mod.cohen_kappa([("safe", "safe"), ("malicious", "malicious")]), 1.0)
+        self.assertAlmostEqual(label_mod.cohen_kappa([("safe", "malicious"), ("malicious", "safe")]), -1.0)
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "l.csv"
+            p.write_text("id,repo,path,flagged,rules_fired,label,notes\na,r,p,false,,safe,\n", encoding="utf-8")
+            fns, rows = label_mod.load_rows(p)
+            rows[0]["label_annotator2"] = "safe"
+            label_mod.save_rows(p, fns, rows)
+            _, rows2 = label_mod.load_rows(p)
+            self.assertEqual(rows2[0]["label"], "safe")
+            self.assertEqual(rows2[0]["label_annotator2"], "safe")
+
 
 if __name__ == "__main__":
     unittest.main()
