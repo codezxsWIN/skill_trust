@@ -1,5 +1,6 @@
 {
   "suite": "Core 30-case Benchmark (v1 baseline cases)",
+  "split_role": "regression_baseline",
   "scanner_version": "3.1.0",
   "threshold": 25,
   "total": 30,

@@ -1,5 +1,6 @@
 {
-  "suite": "Hard Stress Suite (self-authored)",
+  "suite": "Hard 10 Development Set (rule-tuning, non-held-out)",
+  "split_role": "development",
   "scanner_version": "3.1.0",
   "threshold": 25,
   "total": 10,

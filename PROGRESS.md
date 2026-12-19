@@ -1,8 +1,8 @@
-# SkillGuard v3.1 Defensible Evaluation Progress
+﻿# SkillGuard v3.1 Defensible Evaluation Progress
 
-1. [doing] Commit and tag v3.1
-2. [todo] Calibration check (smoke-test marker, >=100 human-label gate, Hard 10 dev-set label)
-3. [todo] Attack _is_defensive_doc_line() with 25 hostile skills, harden without breaking Core 30
+1. [done] Commit and tag v3.1 (b8381ab)
+2. [done] Calibration check (smoke-test marker, >=100 human-label gate, Hard 10 dev-set label) (d7c007c)
+3. [doing] Attack _is_defensive_doc_line() with 25 hostile skills, harden without breaking Core 30
 4. [todo] Separate vendored/minified code findings and recompute per-repo flag rates (incl. impeccable)
 5. [todo] Build 40-skill x 11-technique mutation recall harness + UI panel
 6. [todo] Build terminal label.py (2 annotators, Cohen's kappa) + ANNOTATION_GUIDE.md

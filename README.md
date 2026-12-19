@@ -43,9 +43,9 @@ python app.py --port 8765
 | Suite | Cases | TP / FP / FN / TN | Precision (95% CI) | Recall (95% CI) | FPR (95% CI) | F1 |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Core (v1 baseline)** | 30 | 20 / 0 / 0 / 10 | **100.0%** (83.9%–100.0%) | **100.0%** (83.9%–100.0%) | **0.0%** (0.0%–27.8%) | **1.000** |
-| **Hard Stress (v3.1 tightened)** | 10 | 6 / 0 / 0 / 4 | **100.0%** (61.0%–100.0%) | **100.0%** (61.0%–100.0%) | **0.0%** (0.0%–49.0%) | **1.000** |
+| **Hard 10 (development set — tuned in v3.1)** | 10 | 6 / 0 / 0 / 4 | **100.0%** (61.0%–100.0%) | **100.0%** (61.0%–100.0%) | **0.0%** (0.0%–49.0%) | **1.000** |
 
-*Caveat:* Both suites above are self-authored regression/stress suites (Hard Stress FPR improved from `50.0%` in v3.0 to `0.0%` in v3.1 after fixing negated/quoted-defensive-doc false positives). Unbiased real-world Precision/Recall/FPR will come from human annotation of [labels.csv](labels.csv) via [eval_labels.py](eval_labels.py).
+*Caveat:* Both suites above are self-authored; **Hard 10 is strictly a development set** used for v3.1 false-positive rule tuning (never a held-out test set). Unbiased real-world Precision/Recall/FPR will come from human annotation of [labels.csv](labels.csv) via [eval_labels.py](eval_labels.py).
 
 ### B. Real Public GitHub Corpus (`1,121` Unique Skills, Separated & Repo-Weighted)
 

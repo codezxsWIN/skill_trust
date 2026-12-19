@@ -218,9 +218,27 @@ class TestSkillGuardEngine(unittest.TestCase):
             self.assertEqual(ev["labelled_rows"], 10)
             self.assertEqual(len(ev["unweighted"]["precision_ci95"]), 2)
 
+            # Below 100 human labels: calibrate.py MUST mark "smoke test only" and refuse held-out metrics
             cal = calibrate.run_calibration(csv_file, Path(tmp) / "cal.json")
-            self.assertIn("before", cal)
-            self.assertIn("after", cal)
+            self.assertEqual(cal["status"], "smoke test only")
+            self.assertTrue(cal["heldout_metrics_refused"])
+            self.assertIsNone(cal["before"]["heldout_test"])
+            self.assertIsNone(cal["after"]["heldout_test"])
+
+            # With >= 100 human labels: calibrate.py unlocks held-out split evaluation
+            import csv
+            csv_110 = Path(tmp) / "labels_110.csv"
+            with csv_110.open("w", newline="", encoding="utf-8") as fh:
+                w = csv.writer(fh)
+                w.writerow(["id", "repo", "path", "flagged", "rules_fired", "label", "notes", "raw_score", "cat_pts_json"])
+                for k in range(110):
+                    is_mal = k % 2 == 0
+                    pts = json.dumps({c: (30 if (is_mal and c == "prompt-injection") else 0) for c in calibrate.CATEGORIES})
+                    w.writerow([f"id_{k}", "r", f"nonexistent/{k}", "true" if is_mal else "false", "", "malicious" if is_mal else "safe", "", 30 if is_mal else 0, pts])
+            cal_ok = calibrate.run_calibration(csv_110, Path(tmp) / "cal_ok.json")
+            self.assertEqual(cal_ok["status"], "calibrated")
+            self.assertFalse(cal_ok["heldout_metrics_refused"])
+            self.assertIsNotNone(cal_ok["after"]["heldout_test"])
 
 
 if __name__ == "__main__":

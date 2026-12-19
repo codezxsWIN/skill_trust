@@ -1,13 +1,10 @@
 #!/usr/bin/env python3
 """Pure-stdlib rule-weight, threshold, and SkillTrust cutoff calibrator.
 
-Fits category multipliers, malicious risk threshold, and SkillTrust A+/B/C cutoffs
-on a stratified dev split (70%), then evaluates ONCE on the locked held-out test
-split (30%), reporting before vs. after Precision, Recall, FPR, F1, and Wilson 95% CIs.
-
-Supports:
-1. Human-labelled public corpus (`labels.csv`) once >= 20 rows are filled.
-2. Current labelled benchmark cases (`Core 30 + Hard 10` = 40 labelled cases) right now.
+Enforces a hard >= 100 human-label gate on `labels.csv` before computing or
+emitting held-out test metrics. Below 100 human labels, `calibration_report.json`
+is explicitly marked `status = "smoke test only"` with `heldout_test = null`,
+and Core 30 / Hard 10 (development set) are never reported as held-out evaluation.
 """
 import argparse
 import csv
@@ -21,6 +18,8 @@ sys.path.insert(0, str(ROOT))
 
 from eval_labels import normalize_label, wilson_ci  # noqa: E402
 from skillguard import scan_folder  # noqa: E402
+
+MIN_HUMAN_LABELS = 100
 
 CATEGORIES = [
     "prompt-injection",
@@ -49,20 +48,28 @@ def _extract_case_features(folder: Path, label: str, case_id: str) -> dict:
     }
 
 
-def load_labelled_dataset(csv_path: Path) -> tuple:
-    """Load human-labelled rows from labels.csv if >= 20 exist; else load Core 30 + Hard 10."""
-    if csv_path.exists():
-        human_rows = []
-        with csv_path.open("r", newline="", encoding="utf-8") as f:
-            for r in csv.DictReader(f):
-                gt = normalize_label(r.get("label", ""))
-                if gt is not None:
-                    p = ROOT / r["path"]
-                    if p.is_dir():
-                        human_rows.append(_extract_case_features(p, gt, r["id"]))
-        if len(human_rows) >= 20:
-            return human_rows, "labels.csv (human-labelled public sample)"
+def load_human_labelled_rows(csv_path: Path) -> list:
+    if not csv_path.exists():
+        return []
+    human_rows = []
+    with csv_path.open("r", newline="", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            gt = normalize_label(r.get("label", ""))
+            if gt is not None:
+                p = ROOT / r["path"]
+                if p.is_dir():
+                    human_rows.append(_extract_case_features(p, gt, r["id"]))
+                elif "cat_pts_json" in r:
+                    human_rows.append({
+                        "id": r["id"],
+                        "label": gt,
+                        "raw_score": int(r.get("raw_score", 0)),
+                        "cat_pts": json.loads(r["cat_pts_json"]),
+                    })
+    return human_rows
 
+
+def load_dev_smoke_cases() -> list:
     dataset = []
     for labels_file, cases_dir in (
         (ROOT / "benchmark" / "labels.json", ROOT / "benchmark" / "cases"),
@@ -70,7 +77,7 @@ def load_labelled_dataset(csv_path: Path) -> tuple:
     ):
         for item in json.loads(labels_file.read_text(encoding="utf-8")):
             dataset.append(_extract_case_features(cases_dir / item["case"], item["label"], item["case"]))
-    return dataset, "Core 30 + Hard 10 (40 labelled cases; labels.csv still awaits human labels)"
+    return dataset
 
 
 def stratified_split(dataset: list, dev_ratio: float = 0.70, seed: int = 20261219) -> tuple:
@@ -122,13 +129,11 @@ def eval_params(items: list, weights: dict, threshold: float) -> dict:
 
 
 def fit_on_dev(dev: list) -> tuple:
-    """Coordinate grid search on dev split only (penalizing FPR alongside F1)."""
     weights = {c: 1.0 for c in CATEGORIES}
     best_thresh = 25.0
 
     def objective(w, th):
         m = eval_params(dev, w, th)
-        # Prefer high F1, low FPR, and minimal L1 deviation from 1.0 weights (regularization)
         reg = 0.005 * sum(abs(w[c] - 1.0) for c in CATEGORIES)
         return m["f1"] - 0.15 * m["fpr"] - reg
 
@@ -155,7 +160,6 @@ def fit_on_dev(dev: list) -> tuple:
             best_obj = val
             best_thresh = th
 
-    # Derive calibrated SkillTrust cutoffs aligned to fitted malicious threshold
     trust_cutoffs = {
         "A+": int(max(85, round(100 - 0.4 * best_thresh))),
         "B": int(max(70, round(100 - best_thresh))),
@@ -164,14 +168,49 @@ def fit_on_dev(dev: list) -> tuple:
     return weights, best_thresh, trust_cutoffs
 
 
-def run_calibration(csv_path: Path = ROOT / "labels.csv", out_path: Path = ROOT / "ecosystem" / "calibration_report.json") -> dict:
-    dataset, source_desc = load_labelled_dataset(csv_path)
-    dev, test = stratified_split(dataset, dev_ratio=0.70, seed=20261219)
-
+def run_calibration(
+    csv_path: Path = ROOT / "labels.csv",
+    out_path: Path = ROOT / "ecosystem" / "calibration_report.json",
+    min_human_labels: int = MIN_HUMAN_LABELS,
+) -> dict:
     default_weights = {c: 1.0 for c in CATEGORIES}
     default_thresh = 25.0
     default_cutoffs = {"A+": 90, "B": 75, "C": 50}
 
+    human_rows = load_human_labelled_rows(csv_path)
+    if len(human_rows) < min_human_labels:
+        smoke_cases = load_dev_smoke_cases()
+        smoke_fit_w, smoke_fit_th, smoke_fit_cutoffs = fit_on_dev(smoke_cases)
+        report = {
+            "status": "smoke test only",
+            "heldout_metrics_refused": True,
+            "min_human_labels_required": min_human_labels,
+            "human_labels_found": len(human_rows),
+            "source": (
+                "SMOKE TEST ONLY on Core 30 + Hard 10 (development set, 40 self-authored cases). "
+                f"Held-out metrics refused: {len(human_rows)}/{min_human_labels} required human labels in labels.csv."
+            ),
+            "public_sample_calibrated": False,
+            "split": {"dev_n": len(smoke_cases), "heldout_test_n": 0, "seed": 20261219},
+            "before": {
+                "weights": default_weights,
+                "threshold": default_thresh,
+                "skill_trust_cutoffs": default_cutoffs,
+                "dev": eval_params(smoke_cases, default_weights, default_thresh),
+                "heldout_test": None,
+            },
+            "after": {
+                "weights": smoke_fit_w,
+                "threshold": smoke_fit_th,
+                "skill_trust_cutoffs": smoke_fit_cutoffs,
+                "dev": eval_params(smoke_cases, smoke_fit_w, smoke_fit_th),
+                "heldout_test": None,
+            },
+        }
+        out_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+        return report
+
+    dev, test = stratified_split(human_rows, dev_ratio=0.70, seed=20261219)
     before_dev = eval_params(dev, default_weights, default_thresh)
     before_test = eval_params(test, default_weights, default_thresh)
 
@@ -180,8 +219,12 @@ def run_calibration(csv_path: Path = ROOT / "labels.csv", out_path: Path = ROOT 
     after_test = eval_params(test, fitted_weights, fitted_thresh)
 
     report = {
-        "source": source_desc,
-        "public_sample_calibrated": "labels.csv (" in source_desc,
+        "status": "calibrated",
+        "heldout_metrics_refused": False,
+        "min_human_labels_required": min_human_labels,
+        "human_labels_found": len(human_rows),
+        "source": f"labels.csv ({len(human_rows)} human-labelled public skills)",
+        "public_sample_calibrated": True,
         "split": {"dev_n": len(dev), "heldout_test_n": len(test), "seed": 20261219},
         "before": {
             "weights": default_weights,
@@ -203,26 +246,24 @@ def run_calibration(csv_path: Path = ROOT / "labels.csv", out_path: Path = ROOT 
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Fit SkillGuard weights and SkillTrust cutoffs on a dev/test split.")
+    parser = argparse.ArgumentParser(description="Fit SkillGuard weights and SkillTrust cutoffs (>=100 human labels required for held-out metrics).")
     parser.add_argument("--csv", default=str(ROOT / "labels.csv"))
     parser.add_argument("--out", default=str(ROOT / "ecosystem" / "calibration_report.json"))
+    parser.add_argument("--min-labels", type=int, default=MIN_HUMAN_LABELS)
+    parser.add_argument("--allow-smoke-test", action="store_true", help="Exit 0 after writing smoke-test report when <100 labels exist")
     args = parser.parse_args()
 
-    rep = run_calibration(Path(args.csv).resolve(), Path(args.out).resolve())
-    print(f"Calibration source: {rep['source']}")
-    print(f"Split: dev={rep['split']['dev_n']} | held-out test={rep['split']['heldout_test_n']}")
+    rep = run_calibration(Path(args.csv).resolve(), Path(args.out).resolve(), min_human_labels=args.min_labels)
+    print(f"Status: {rep['status']} ({rep['human_labels_found']}/{rep['min_human_labels_required']} human labels)")
+    print(f"Source: {rep['source']}")
+    if rep["heldout_metrics_refused"]:
+        print("REFUSED held-out test metrics: populate >= 100 human labels in labels.csv first.", file=sys.stderr)
+        return 0 if args.allow_smoke_test else 2
+
     b_t = rep["before"]["heldout_test"]
     a_t = rep["after"]["heldout_test"]
-    print(
-        f"Held-out BEFORE (th={rep['before']['threshold']}): "
-        f"P={b_t['precision']:.2%} R={b_t['recall']:.2%} FPR={b_t['fpr']:.2%} F1={b_t['f1']:.3f}"
-    )
-    print(
-        f"Held-out AFTER  (th={rep['after']['threshold']}): "
-        f"P={a_t['precision']:.2%} R={a_t['recall']:.2%} FPR={a_t['fpr']:.2%} F1={a_t['f1']:.3f}"
-    )
-    print("Fitted weights:", rep["after"]["weights"])
-    print("Fitted SkillTrust cutoffs:", rep["after"]["skill_trust_cutoffs"])
+    print(f"Held-out BEFORE (th={rep['before']['threshold']}): P={b_t['precision']:.2%} R={b_t['recall']:.2%} FPR={b_t['fpr']:.2%} F1={b_t['f1']:.3f}")
+    print(f"Held-out AFTER  (th={rep['after']['threshold']}): P={a_t['precision']:.2%} R={a_t['recall']:.2%} FPR={a_t['fpr']:.2%} F1={a_t['f1']:.3f}")
     return 0
 
 

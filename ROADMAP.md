@@ -5,7 +5,7 @@
 
 ## v2.0 — AST, SARIF, HTML & Wilson CIs (done)
 - Fixed pre-normalization invisible Unicode check (`SG-OBF-002`) and multiline/URL-safe Base64 decoding.
-- Added Python AST checks (`SG-AST-001`–`005`), cross-line correlation (`SG-CORR-001`), SARIF 2.1.0, standalone HTML export, Wilson 95% CIs, and 10-case Hard Stress suite.
+- Added Python AST checks (`SG-AST-001`–`005`), cross-line correlation (`SG-CORR-001`), SARIF 2.1.0, standalone HTML export, Wilson 95% CIs, and 10-case Hard 10 development set.
 
 ## v3.0 — Ecosystem Workbench, Real 1,121-Skill Corpus & Semantic Layer (done)
 - **9-tab local web app (`app.py`) + `DESIGN.md`**: Scanner (animated SVG score ring + per-criterion SkillTrust breakdown), Benchmarks, SkillTrust Leaderboard, Competitor Matrix, Threat Evolution, LLM Review, Live Events, API & Health, and Rules.

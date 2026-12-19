@@ -50,7 +50,7 @@
       }
     },
     "/api/benchmarks/core": {"get": {"summary": "Core 30-case benchmark results with Wilson 95% CIs", "responses": {"200": {"description": "OK"}}}},
-    "/api/benchmarks/hard": {"get": {"summary": "Hard stress 10-case benchmark results with Wilson 95% CIs", "responses": {"200": {"description": "OK"}}}},
+    "/api/benchmarks/hard": {"get": {"summary": "Hard 10 development set results (rule-tuning, non-held-out) with Wilson 95% CIs", "responses": {"200": {"description": "OK"}}}},
     "/api/benchmarks/rerun": {"post": {"summary": "Re-run both benchmark suites", "responses": {"200": {"description": "OK"}}}},
     "/api/export-html": {"post": {"summary": "Render standalone HTML report from scan result JSON", "responses": {"200": {"description": "text/html"}}}}
   }

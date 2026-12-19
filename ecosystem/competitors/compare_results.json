@@ -1,9 +1,10 @@
 {
   "benchmark_suites": [
     "core_30",
-    "hard_10",
+    "hard_10_dev",
     "sample_150"
   ],
+  "hard_10_role": "development_set (rule-tuning, non-held-out)",
   "isolated_venv": "ecosystem/competitors/venv",
   "note": "All 3 rival packages were installed from PyPI into ecosystem/competitors/venv; Windows Application Control blocked their unsigned native C/Rust extensions (_uuid_utils, pyjson5, yara_x).",
   "tools": [

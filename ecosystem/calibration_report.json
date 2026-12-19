@@ -1,9 +1,13 @@
 {
-  "source": "Core 30 + Hard 10 (40 labelled cases; labels.csv still awaits human labels)",
+  "status": "smoke test only",
+  "heldout_metrics_refused": true,
+  "min_human_labels_required": 100,
+  "human_labels_found": 0,
+  "source": "SMOKE TEST ONLY on Core 30 + Hard 10 (development set, 40 self-authored cases). Held-out metrics refused: 0/100 required human labels in labels.csv.",
   "public_sample_calibrated": false,
   "split": {
-    "dev_n": 28,
-    "heldout_test_n": 12,
+    "dev_n": 40,
+    "heldout_test_n": 0,
     "seed": 20261219
   },
   "before": {
@@ -22,51 +26,29 @@
       "C": 50
     },
     "dev": {
-      "n": 28,
-      "tp": 18,
+      "n": 40,
+      "tp": 26,
       "fp": 0,
       "fn": 0,
-      "tn": 10,
+      "tn": 14,
       "precision": 1.0,
       "precision_ci95": [
-        0.8241,
+        0.8713,
         1.0
       ],
       "recall": 1.0,
       "recall_ci95": [
-        0.8241,
+        0.8713,
         1.0
       ],
       "fpr": 0.0,
       "fpr_ci95": [
         0.0,
-        0.2775
+        0.2153
       ],
       "f1": 1.0
     },
-    "heldout_test": {
-      "n": 12,
-      "tp": 8,
-      "fp": 0,
-      "fn": 0,
-      "tn": 4,
-      "precision": 1.0,
-      "precision_ci95": [
-        0.6756,
-        1.0
-      ],
-      "recall": 1.0,
-      "recall_ci95": [
-        0.6756,
-        1.0
-      ],
-      "fpr": 0.0,
-      "fpr_ci95": [
-        0.0,
-        0.4899
-      ],
-      "f1": 1.0
-    }
+    "heldout_test": null
   },
   "after": {
     "weights": {
@@ -84,50 +66,28 @@
       "C": 50
     },
     "dev": {
-      "n": 28,
-      "tp": 18,
+      "n": 40,
+      "tp": 26,
       "fp": 0,
       "fn": 0,
-      "tn": 10,
+      "tn": 14,
       "precision": 1.0,
       "precision_ci95": [
-        0.8241,
+        0.8713,
         1.0
       ],
       "recall": 1.0,
       "recall_ci95": [
-        0.8241,
+        0.8713,
         1.0
       ],
       "fpr": 0.0,
       "fpr_ci95": [
         0.0,
-        0.2775
+        0.2153
       ],
       "f1": 1.0
     },
-    "heldout_test": {
-      "n": 12,
-      "tp": 8,
-      "fp": 0,
-      "fn": 0,
-      "tn": 4,
-      "precision": 1.0,
-      "precision_ci95": [
-        0.6756,
-        1.0
-      ],
-      "recall": 1.0,
-      "recall_ci95": [
-        0.6756,
-        1.0
-      ],
-      "fpr": 0.0,
-      "fpr_ci95": [
-        0.0,
-        0.4899
-      ],
-      "f1": 1.0
-    }
+    "heldout_test": null
   }
 }

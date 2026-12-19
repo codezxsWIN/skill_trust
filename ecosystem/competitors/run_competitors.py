@@ -181,7 +181,8 @@ def main():
             })
 
     report = {
-        "benchmark_suites": ["core_30", "hard_10", "sample_150"],
+        "benchmark_suites": ["core_30", "hard_10_dev", "sample_150"],
+        "hard_10_role": "development_set (rule-tuning, non-held-out)",
         "isolated_venv": "ecosystem/competitors/venv",
         "note": "All 3 rival packages were installed from PyPI into ecosystem/competitors/venv; Windows Application Control blocked their unsigned native C/Rust extensions (_uuid_utils, pyjson5, yara_x).",
         "tools": tools,
@@ -194,7 +195,7 @@ def main():
         "",
         "Isolated environment: `ecosystem/competitors/venv` (Python 3.12.10, outside SkillGuard's stdlib runtime).",
         "",
-        "| Tool | Installed Version | Status | Core 30 (Recall / FPR) | Hard 10 (Recall / FPR) | 150-Sample Flagged | Runtime / Blocker Note |",
+        "| Tool | Installed Version | Status | Core 30 (Recall / FPR) | Hard 10 Dev Set (Recall / FPR) | 150-Sample Flagged | Runtime / Blocker Note |",
         "| :--- | :---: | :---: | :---: | :---: | :---: | :--- |",
     ]
     for t in tools:

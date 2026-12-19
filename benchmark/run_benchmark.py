@@ -29,7 +29,7 @@ def wilson_ci(successes: int, total: int, z: float = 1.959964):
     return [round(max(0.0, center - margin), 4), round(min(1.0, center + margin), 4)]
 
 
-def run_suite(labels_file: Path, cases_dir: Path, out_file: Path, suite_name: str):
+def run_suite(labels_file: Path, cases_dir: Path, out_file: Path, suite_name: str, split_role: str = "baseline"):
     labels = json.loads(labels_file.read_text(encoding="utf-8"))
     rows = []
     for item in labels:
@@ -56,6 +56,7 @@ def run_suite(labels_file: Path, cases_dir: Path, out_file: Path, suite_name: st
 
     summary = {
         "suite": suite_name,
+        "split_role": split_role,
         "scanner_version": VERSION,
         "threshold": THRESHOLD,
         "total": len(rows),
@@ -94,12 +95,12 @@ def main():
     args = parser.parse_args()
 
     if args.suite in ("core", "all"):
-        run_suite(HERE / "labels.json", HERE / "cases", HERE / "results.json", "Core 30-case Benchmark (v1 baseline cases)")
+        run_suite(HERE / "labels.json", HERE / "cases", HERE / "results.json", "Core 30-case Benchmark (v1 baseline cases)", split_role="regression_baseline")
     if args.suite in ("hard", "all"):
         hard_labels = HERE / "hard_labels.json"
         if hard_labels.exists():
             print()
-            run_suite(hard_labels, HERE / "hard_cases", HERE / "hard_results.json", "Hard Stress Suite (self-authored)")
+            run_suite(hard_labels, HERE / "hard_cases", HERE / "hard_results.json", "Hard 10 Development Set (rule-tuning, non-held-out)", split_role="development")
     return 0
 
 

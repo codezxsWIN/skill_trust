@@ -3,7 +3,7 @@
 
 Serves http://127.0.0.1:8765 implementing DESIGN.md across 9 tabs:
 1. Scanner (animated SVG score ring, SkillTrust per-criterion breakdown, SARIF/JSON/HTML export)
-2. Benchmarks (Core 30 + Hard Stress 10 with Wilson 95% CIs)
+2. Benchmarks (Core 30 baseline + Hard 10 development set with Wilson 95% CIs)
 3. SkillTrust Leaderboard (real public GitHub corpus + repo breakdown)
 4. Competitor Matrix (SkillGuard vs SkillSpector / Snyk / Cisco)
 5. Threat Evolution (5 stages + evasion mechanics & one-click test cases)
@@ -687,7 +687,7 @@ INDEX_HTML = r"""<!doctype html>
     <div class="row between">
       <div class="seg" role="group" aria-label="Benchmark suite selector">
         <button type="button" class="active" data-suite="core">Core 30-case baseline</button>
-        <button type="button" data-suite="hard">Hard stress 10-case</button>
+        <button type="button" data-suite="hard">Hard 10 (development set)</button>
       </div>
       <button type="button" class="btn secondary sm" id="rerunBtn">Re-run benchmarks</button>
     </div>
@@ -842,7 +842,7 @@ INDEX_HTML = r"""<!doctype html>
               <th scope="col">Execution mode</th>
               <th scope="col">Evasion &amp; AST coverage</th>
               <th scope="col">Core 30 recall / FPR</th>
-              <th scope="col">Hard 10 recall / FPR</th>
+              <th scope="col">Hard 10 dev set (R / FPR)</th>
             </tr>
           </thead>
           <tbody id="compBody"></tbody>
@@ -1920,7 +1920,8 @@ class Handler(BaseHTTPRequestHandler):
                     BENCH_DIR / "hard_labels.json",
                     BENCH_DIR / "hard_cases",
                     BENCH_DIR / "hard_results.json",
-                    "Hard Stress Suite (self-authored)",
+                    "Hard 10 Development Set (rule-tuning, non-held-out)",
+                    split_role="development",
                 )
                 return self._send_json({"core": core, "hard": hard})
 
