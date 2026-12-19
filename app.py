@@ -626,6 +626,24 @@ INDEX_HTML = r"""<!doctype html>
     #preloader{display:none !important}
     .pre-orbit,.pre-rule-fill,tr.stagger-in{animation:none !important}
   }
+
+  /* Dynamic interactivity: animated DAG flow, active filter state, drag-drop zone */
+  @keyframes dagFlow{to{stroke-dashoffset:-24}}
+  .dag-flow-hit{stroke-dasharray:6 6;animation:dagFlow 0.9s linear infinite}
+  .n8n-node.selected{box-shadow:0 0 0 2px #ececf0;transform:translateY(-2px)}
+  .sweep-row{cursor:pointer}
+  .sweep-row:hover{border-color:#3f3f4a}
+  .sweep-row.selected{border-color:#ececf0;background:#1b1b22}
+  .conf-cell{cursor:pointer;transition:transform 120ms ease}
+  .conf-cell:hover{transform:scaleY(1.25)}
+  .filter-pill{
+    display:inline-flex;align-items:center;gap:6px;padding:2px 8px;
+    background:#1b1b22;border:1px solid #3f3f4a;border-radius:2px;
+    font-family:var(--font-mono);font-size:10.5px;color:#ececf0;cursor:pointer;
+  }
+  .filter-pill:hover{border-color:var(--flag-orange)}
+  .drop-active{outline:1.5px dashed var(--flag-orange) !important;outline-offset:-4px}
+  @media(prefers-reduced-motion:reduce){.dag-flow-hit{animation:none !important}}
 </style>
 </head>
 <body>
@@ -1303,9 +1321,10 @@ function renderN8nDag(res, catTotals){
     const hit = (catTotals[m.key] || 0) > 0;
     const col = hit ? "#ff3d00" : "#3f3f4a";
     const mx = (trigOut.x + m.x) / 2;
-    paths += `<path d="M ${trigOut.x} ${trigOut.y} C ${mx} ${trigOut.y}, ${mx} ${m.y + 34}, ${m.x} ${m.y + 34}" fill="none" stroke="${col}" stroke-width="1.8"/>`;
+    const cls = hit ? ' class="dag-flow-hit"' : "";
+    paths += `<path${cls} d="M ${trigOut.x} ${trigOut.y} C ${mx} ${trigOut.y}, ${mx} ${m.y + 34}, ${m.x} ${m.y + 34}" fill="none" stroke="${col}" stroke-width="1.8"/>`;
     const gx = (m.x + 68 + gateIn.x) / 2;
-    paths += `<path d="M ${m.x + 68} ${m.y + 34} C ${gx} ${m.y + 34}, ${gx} ${gateIn.y}, ${gateIn.x} ${gateIn.y}" fill="none" stroke="${col}" stroke-width="1.8"/>`;
+    paths += `<path${cls} d="M ${m.x + 68} ${m.y + 34} C ${gx} ${m.y + 34}, ${gx} ${gateIn.y}, ${gateIn.x} ${gateIn.y}" fill="none" stroke="${col}" stroke-width="1.8"/>`;
   }
   for(const s of subs){
     const hit = (catTotals[s.key] || 0) > 0;
@@ -1434,14 +1453,14 @@ function renderScan(res, sarif){
     if(reducedMotion){
       sweepEl.innerHTML = SWEEP_MODS.map(([lbl, key]) => {
         const hit = (catTotals[key] || 0) > 0;
-        return `<div class="sweep-row ${hit ? 'is-flag' : ''}">
+        return `<div class="sweep-row ${hit ? 'is-flag' : ''}" data-cat="${key}">
           <span class="sweep-name">${lbl}</span>
           <span class="sweep-val ${hit ? 'flag' : 'pass'}"><span class="${hit ? 'dot-flag' : 'dot-hollow'}"></span>${hit ? 'FLAG' : 'PASS'}</span>
         </div>`;
       }).join("");
     }else{
       sweepEl.innerHTML = SWEEP_MODS.map(([lbl], idx) => `
-        <div class="sweep-row" id="sw-${idx}">
+        <div class="sweep-row" id="sw-${idx}" data-cat="${SWEEP_MODS[idx][1]}">
           <span class="sweep-name">${lbl}</span>
           <span class="sweep-val scan" id="swv-${idx}">${randBits()}</span>
         </div>`).join("");
@@ -1517,6 +1536,8 @@ function renderScan(res, sarif){
   document.querySelectorAll("#quickPicks .sample-item").forEach(btn => {
     btn.classList.toggle("active", btn.dataset.path === curRel);
   });
+  state.activeCatFilter = null;
+  wireDynamicScanner();
   announce(`Scan complete: risk ${score}, ${res.verdict}, ${res.findings.length} findings.`);
 }
 
@@ -2256,6 +2277,114 @@ document.querySelectorAll(".more-popover .tab-btn").forEach(btn => {
   }
   requestAnimationFrame(render);
 })();
+
+
+state.activeCatFilter = null;
+
+function applyCatFilter(cat){
+  state.activeCatFilter = (state.activeCatFilter === cat) ? null : cat;
+  const active = state.activeCatFilter;
+  const res = state.lastResult;
+  if(!res) return;
+
+  // Highlight selected DAG nodes & telemetry rows
+  document.querySelectorAll(".n8n-node[data-cat]").forEach(el => {
+    el.classList.toggle("selected", el.dataset.cat === active);
+  });
+  document.querySelectorAll(".sweep-row[data-cat]").forEach(el => {
+    el.classList.toggle("selected", el.dataset.cat === active);
+  });
+
+  // Update sticky note dynamically when a module is selected
+  const noteHead = document.querySelector(".sticky-head");
+  const noteBody = document.querySelector(".sticky-body");
+  const filtered = active ? res.findings.filter(f => f.category === active) : res.findings;
+  if(noteHead && noteBody){
+    if(active){
+      noteHead.textContent = `MODULE // ${active.toUpperCase()}`;
+      const rules = [...new Set(filtered.map(f => f.rule_id))].join(", ");
+      noteBody.textContent = filtered.length
+        ? `${filtered.length} finding(s) triggered (${rules}). Click again to show all.`
+        : `0 findings in ${active}. Module passed cleanly.`;
+    }else{
+      const anyFlag = res.findings.length > 0;
+      const cats = [...new Set(res.findings.map(f => f.category))];
+      noteHead.textContent = anyFlag ? "WHY WAS THIS FLAGGED?" : "WHAT DID THE SCANNER VERIFY?";
+      noteBody.textContent = anyFlag
+        ? `Triggered ${cats.join(", ")} across ${res.files_scanned} file(s). Zero code was executed.`
+        : `All 6 static analysis modules passed across ${res.files_scanned} file(s). No risky patterns found.`;
+    }
+  }
+
+  // Update findings bar with clearable filter chip
+  const fcBar = document.getElementById("findingsCountBar");
+  if(fcBar){
+    fcBar.innerHTML = active
+      ? `<span class="filter-pill" id="clearCatFilter">${esc(active)} (${filtered.length}) &times;</span>`
+      : `${res.findings.length} ROWS`;
+    document.getElementById("clearCatFilter")?.addEventListener("click", () => applyCatFilter(null));
+  }
+
+  // Re-render findings rows for active filter
+  const body = document.getElementById("findingsBody");
+  if(!filtered.length){
+    body.innerHTML = `<tr><td colspan="4" class="empty-state">${active ? `No findings in ${esc(active)}.` : "No findings."}</td></tr>`;
+    return;
+  }
+  body.innerHTML = filtered.map((f, idx) => {
+    const sev = (Number(f.points) || 0) >= 25 ? "CRITICAL" : (Number(f.points) || 0) >= 15 ? "HIGH" : "MED";
+    const sevCls = sev === "CRITICAL" ? "sev-flag" : "sev-med";
+    return `<tr class="ev-toggle stagger-in" style="--i:${Math.min(idx, 12)}" data-ev="ev-${idx}" tabindex="0">
+      <td class="loc-cell">${esc(f.file)}:${f.line}</td>
+      <td class="rule-cell">${esc(f.rule_id || "")}</td>
+      <td class="${sevCls}">${sev}</td>
+      <td>${esc(f.why)}</td>
+    </tr>
+    <tr class="ev-detail hidden" id="ev-${idx}"><td colspan="4">${esc(f.evidence || "")}</td></tr>`;
+  }).join("");
+  body.querySelectorAll("tr.ev-toggle").forEach(tr => {
+    const toggle = () => document.getElementById(tr.dataset.ev)?.classList.toggle("hidden");
+    tr.onclick = toggle;
+    tr.onkeydown = e => { if(e.key === "Enter" || e.key === " "){ e.preventDefault(); toggle(); } };
+  });
+}
+
+function wireDynamicScanner(){
+  // Click any DAG node to filter findings + update sticky note
+  document.querySelectorAll(".n8n-node[data-cat]").forEach(el => {
+    el.onclick = () => applyCatFilter(el.dataset.cat);
+  });
+  document.querySelector(".n8n-node.trigger")?.addEventListener("click", () => applyCatFilter(null));
+  document.querySelector(".n8n-node.gate")?.addEventListener("click", () => applyCatFilter(null));
+  document.querySelectorAll(".conf-cell[title]").forEach(el => {
+    el.onclick = () => applyCatFilter(el.getAttribute("title"));
+  });
+  document.querySelectorAll(".sweep-row[data-cat]").forEach(el => {
+    el.onclick = () => applyCatFilter(el.dataset.cat);
+  });
+}
+
+document.getElementById("folderInput")?.addEventListener("keydown", e => {
+  if(e.key === "Enter"){ e.preventDefault(); document.getElementById("scanFolderBtn").click(); }
+});
+
+// Drag-and-drop any local SKILL.md / .py / .js file onto the Scanner to scan live
+const scanPanel = document.getElementById("panel-scanner");
+if(scanPanel){
+  scanPanel.addEventListener("dragover", e => { e.preventDefault(); scanPanel.classList.add("drop-active"); });
+  scanPanel.addEventListener("dragleave", () => scanPanel.classList.remove("drop-active"));
+  scanPanel.addEventListener("drop", async e => {
+    e.preventDefault();
+    scanPanel.classList.remove("drop-active");
+    const file = e.dataTransfer?.files?.[0];
+    if(!file) return;
+    const content = await file.text();
+    document.getElementById("modeTextBtn").click();
+    document.getElementById("pasteFilename").value = file.name;
+    document.getElementById("pasteInput").value = content;
+    document.getElementById("scanTextBtn").click();
+  });
+}
 
 init();
 </script>
