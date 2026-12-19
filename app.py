@@ -1554,6 +1554,32 @@ INDEX_HTML = r"""<!doctype html>
           </div>
         </div>
 
+        <!-- Dynamic "Can't decide? 😭" advertised right under the score -->
+        <div class="cant-decide" id="cantDecideCard">
+          <div class="cant-decide-head">
+            <span>CAN'T DECIDE? 😭</span>
+            <span class="muted" id="decideBadge">VIBE CHECK</span>
+          </div>
+          <div class="cant-decide-body">
+            <p class="cant-decide-quip" id="cantDecideQuip">Loading vibe check...</p>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <button type="button" class="decide-btn" id="decideBtn1">
+                <strong id="decideBtn1Title">😭 Just tell me what to do</strong>
+                <span id="decideBtn1Sub">Plain-English TL;DR for this scroll.</span>
+              </button>
+              <button type="button" class="decide-btn" id="decideBtn2">
+                <strong id="decideBtn2Title">🧹 Compare with a clean pack</strong>
+                <span id="decideBtn2Sub">Sweep examples/safe-skill.</span>
+              </button>
+              <button type="button" class="decide-btn" id="decideBtn3">
+                <strong id="decideBtn3Title">🤖 Second opinion (LLM)</strong>
+                <span id="decideBtn3Sub">Check for false alarms.</span>
+              </button>
+            </div>
+            <div class="tldr-box hidden" id="decideTldrBox"></div>
+          </div>
+        </div>
+
         <div class="ts-win">
           <div class="ts-titlebar">
             <span>PACKS // SAMPLES</span>
@@ -1690,33 +1716,7 @@ INDEX_HTML = r"""<!doctype html>
           </div>
         </div>
 
-        <!-- Welcoming sarcastic "Can't decide? 😭" vibe-coder helper -->
-        <div class="cant-decide">
-          <div class="cant-decide-head">
-            <span>CAN'T DECIDE? 😭 — VIBE CODER SURVIVAL GUIDE</span>
-            <span class="muted">NO JUDGMENT</span>
-          </div>
-          <div class="cant-decide-body">
-            <p class="cant-decide-quip" id="cantDecideQuip">
-              Staring at a score wondering if this skill is going to format your README or quietly ship your <code>.env</code> to a Discord webhook? Yeah, same. Pick a lifeline:
-            </p>
-            <div class="decide-grid">
-              <button type="button" class="decide-btn" id="decideTldrBtn">
-                <strong>😭 Just tell me what to do</strong>
-                <span>Plain-English TL;DR for the pack currently loaded.</span>
-              </button>
-              <button type="button" class="decide-btn" id="decideSafeBtn">
-                <strong>🧹 Show me a clean pack</strong>
-                <span>Sweep <code>examples/safe-skill</code> so you know what "good" looks like.</span>
-              </button>
-              <button type="button" class="decide-btn" id="decideLlmBtn">
-                <strong>🤖 Second opinion (LLM)</strong>
-                <span>Send this scroll to the semantic LLM reviewer to catch false alarms.</span>
-              </button>
-            </div>
-            <div class="tldr-box hidden" id="decideTldrBox"></div>
-          </div>
-        </div>
+
       </div>
     </div>
   </section>
@@ -3520,67 +3520,111 @@ function updateVibeAdvisor(res, score){
   const txt = document.getElementById("advisorText");
   const bar = document.getElementById("sweepBarFill");
   const quip = document.getElementById("cantDecideQuip");
+  const badge = document.getElementById("decideBadge");
+  const b1t = document.getElementById("decideBtn1Title");
+  const b1s = document.getElementById("decideBtn1Sub");
+  const b2t = document.getElementById("decideBtn2Title");
+  const b2s = document.getElementById("decideBtn2Sub");
+  const b3t = document.getElementById("decideBtn3Title");
+  const b3s = document.getElementById("decideBtn3Sub");
+  const tldr = document.getElementById("decideTldrBox");
+  if(tldr) tldr.classList.add("hidden");
+
   const trust = Math.max(0, 100 - score);
   if(bar){
     bar.style.width = `${trust}%`;
     bar.style.backgroundColor = score >= 70 ? "#ff3d00" : score >= 25 ? "#eab308" : "#7dd3a8";
   }
-  if(!kicker || !txt) return;
-  const count = (res.findings || []).length;
+  const findings = res.findings || [];
+  const count = findings.length;
+  const topFinding = [...findings].sort((a,b) => (b.points||0) - (a.points||0))[0];
+
   if(score < 15){
-    kicker.textContent = `CLEAN SWEEP · ${trust}% TRUST · SAFE TO VIBE`;
-    txt.textContent = "Looks clean. No sneaky prompt overrides, secret grabs, or shady shell pipes found. Still skim the file once before trusting it.";
-    if(quip) quip.innerHTML = "Honestly? This one passed clean (<code>" + trust + "/100</code> trust). You can stop sweating and use it — or test a spicy pack below.";
+    if(kicker) kicker.textContent = `CLEAN SWEEP · ${trust}% TRUST · SAFE TO VIBE`;
+    if(txt) txt.textContent = "Looks clean. No sneaky prompt overrides, secret grabs, or shady shell pipes found.";
+    if(badge) badge.textContent = "GREEN LIGHT";
+    if(quip) quip.innerHTML = `Honestly? Clean scroll (<code>${trust}/100</code> trust). Stop sweating and ship it.`;
+    if(b1t) b1t.textContent = "🎉 Why is it safe?";
+    if(b1s) b1s.textContent = "Show the 6/6 clean verification TL;DR.";
+    if(b2t) b2t.textContent = "🔥 Test a cursed scroll";
+    if(b2s) b2s.textContent = "Load examples/risky-skill to see flags.";
+    if(b3t) b3t.textContent = "📜 Upload another scroll";
+    if(b3s) b3s.textContent = "Open the red-ribbon parchment gate.";
   }else if(score < 40){
-    kicker.textContent = `CLEAN SWEEP · ${trust}% TRUST · QUICK CHECK`;
-    txt.textContent = `Mostly fine, but ${count} thing(s) popped up. Probably normal dev commands — glance at the rows below so nothing surprises you.`;
-    if(quip) quip.innerHTML = "Ah, the classic yellow zone 😭 Not obviously evil, just doing a few risky-looking dev things. Check the highlighted lines or ask the LLM.";
-  }else if(score < 70){
-    kicker.textContent = `CLEAN SWEEP · ${trust}% TRUST · PAUSE FIRST`;
-    txt.textContent = `Hold up. ${count} risky pattern(s) triggered. Don't blind-install this into your main workspace — trim the flagged lines or sandbox it first.`;
-    if(quip) quip.innerHTML = "Yeah, I wouldn't raw-dog this into prod 😭 It's asking for a bit too much power. Expand the findings below before you copy-paste.";
+    if(kicker) kicker.textContent = `CLEAN SWEEP · ${trust}% TRUST · QUICK CHECK`;
+    if(txt) txt.textContent = `Mostly fine, but ${count} item(s) popped up. Glance at the highlighted lines below.`;
+    if(badge) badge.textContent = "YELLOW ZONE";
+    if(quip) quip.innerHTML = `Classic yellow zone 😭 Not obviously evil — just <code>${count}</code> risky-looking line(s).`;
+    if(b1t) b1t.textContent = "😭 Can I safely run this?";
+    if(b1s) b1s.textContent = "Plain-English verdict + exact lines to check.";
+    if(b2t) b2t.textContent = "🔍 Jump to flagged module";
+    if(b2s) b2s.textContent = topFinding ? `Filter to ${topFinding.category}.` : "Inspect findings.";
+    if(b3t) b3t.textContent = "🤖 Second opinion (LLM)";
+    if(b3s) b3s.textContent = "Check if it's a benign dev script.";
   }else{
-    kicker.textContent = `CLEAN SWEEP · ${trust}% TRUST · DO NOT INSTALL AS-IS`;
-    txt.textContent = `Hard no as-is (${count} findings). This pack tries to override instructions, read secrets, or exfiltrate data. Inspect the orange flags below or bin it.`;
-    if(quip) quip.innerHTML = "Brother please do NOT run this 😭 It lit up like a redstone trap (" + count + " flags). Click any orange node above to see exactly what it tried.";
+    if(kicker) kicker.textContent = `CLEAN SWEEP · ${trust}% TRUST · DO NOT INSTALL AS-IS`;
+    if(txt) txt.textContent = `Hard no as-is (${count} flags). Inspect the orange findings below before touching this pack.`;
+    if(badge) badge.textContent = "REDSTONE TRAP";
+    if(quip) quip.innerHTML = `Brother please do NOT run this 😭 It lit up like a redstone trap (<code>${count}</code> flags).`;
+    if(b1t) b1t.textContent = "😭 Show worst red flag";
+    if(b1s) b1s.textContent = topFinding ? `Focus ${topFinding.rule_id} (+${topFinding.points} pts).` : "Show plain-English TL;DR.";
+    if(b2t) b2t.textContent = "🧹 Compare w/ clean pack";
+    if(b2s) b2s.textContent = "Sweep examples/safe-skill instead.";
+    if(b3t) b3t.textContent = "🤖 Ask LLM if false alarm";
+    if(b3s) b3s.textContent = "Run semantic review on this scroll.";
   }
 }
 
 document.getElementById("cleanSweepBtn")?.addEventListener("click", () => {
-  if(state.lastResult){
-    renderScan(state.lastResult, state.lastSarif);
-  }
+  if(state.lastResult) renderScan(state.lastResult, state.lastSarif);
 });
 
-document.getElementById("decideTldrBtn")?.addEventListener("click", () => {
+document.getElementById("decideBtn1")?.addEventListener("click", () => {
   const box = document.getElementById("decideTldrBox");
   const res = state.lastResult;
   if(!box || !res) return;
   const score = Math.max(0, Math.min(100, Number(res.risk_score) || 0));
-  const cats = [...new Set((res.findings || []).map(f => f.category))];
-  const verdictLine = score < 15
-    ? "VERDICT: Green light. Safe to drop into your agent."
+  const findings = res.findings || [];
+  const top = [...findings].sort((a,b) => (b.points||0) - (a.points||0))[0];
+  const cats = [...new Set(findings.map(f => f.category))];
+  if(score >= 40 && top){
+    applyCatFilter(top.category);
+    const firstEv = document.getElementById("ev-0");
+    if(firstEv) firstEv.classList.remove("hidden");
+  }
+  const advice = score < 15
+    ? "Green light: 0/6 modules flagged. Safe to use."
     : score < 40
-    ? "VERDICT: Yellow light. Skim the flagged lines — likely legit tooling."
-    : score < 70
-    ? "VERDICT: Orange light. Review every flagged line before running."
-    : "VERDICT: Red light. Do not install unless you're intentionally testing red-team packs.";
+    ? "Yellow light: skim the flagged lines below before running."
+    : `Red light: ${top ? top.rule_id + ' (' + top.why + ')' : 'high-risk patterns'}. Do not install as-is.`;
   box.innerHTML = [
-    `> PACK: ${esc(relPathOnly(res.folder))} (${res.files_scanned} file(s))`,
-    `> REALISTIC SCORE: ${100 - score}/100 trust (${score}/100 risk · ${esc(res.verdict)})`,
-    `> TRIGGERED: ${cats.length ? esc(cats.join(", ")) : "none — completely clean"}`,
-    `> ${verdictLine}`
+    `> TRUST: ${100 - score}/100 (${esc(res.verdict)})`,
+    `> FLAGS: ${cats.length ? esc(cats.join(", ")) : "none"}`,
+    `> ${esc(advice)}`
   ].join("<br>");
   box.classList.remove("hidden");
 });
 
-document.getElementById("decideSafeBtn")?.addEventListener("click", () => {
-  document.getElementById("decideTldrBox")?.classList.add("hidden");
-  scanFolder("examples/safe-skill", false);
+document.getElementById("decideBtn2")?.addEventListener("click", () => {
+  const res = state.lastResult;
+  const score = Math.max(0, Math.min(100, Number(res?.risk_score) || 0));
+  const top = [...(res?.findings || [])].sort((a,b) => (b.points||0) - (a.points||0))[0];
+  if(score < 15){
+    scanFolder("examples/risky-skill", false);
+  }else if(score < 40 && top){
+    applyCatFilter(top.category);
+  }else{
+    scanFolder("examples/safe-skill", false);
+  }
 });
 
-document.getElementById("decideLlmBtn")?.addEventListener("click", () => {
-  document.getElementById("sendToLlmBtn")?.click();
+document.getElementById("decideBtn3")?.addEventListener("click", () => {
+  const score = Math.max(0, Math.min(100, Number(state.lastResult?.risk_score) || 0));
+  if(score < 15){
+    document.getElementById("reopenScrollBtn")?.click();
+  }else{
+    document.getElementById("sendToLlmBtn")?.click();
+  }
 });
 
 init();
