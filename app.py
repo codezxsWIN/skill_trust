@@ -1114,6 +1114,24 @@ INDEX_HTML = r"""<!doctype html>
     transition:color 140ms ease;
   }
   .gh-link:hover{color:#ffffff;text-decoration:underline}
+  .gate-url-row{
+    display:flex;align-items:center;gap:8px;width:min(380px, 88vw);
+    opacity:0;transform:translateY(6px);pointer-events:none;
+    transition:opacity 320ms var(--ease-veyven) 280ms, transform 320ms var(--ease-veyven) 280ms;
+  }
+  .gate-url-row.visible{opacity:1;transform:none;pointer-events:auto}
+  .gate-url-input{
+    flex:1;min-width:0;height:36px;padding:0 10px;
+    background:#141311;border:2px solid #000000;border-radius:0;
+    box-shadow:inset 2px 2px 0 #0a0908, inset -1px -1px 0 #3a3630;
+    color:#f3e9d2;font-family:"Cascadia Mono","JetBrains Mono",ui-monospace,Consolas,monospace;
+    font-size:12px;
+  }
+  .gate-url-input::placeholder{color:#8c8270}
+  .gate-url-input:focus{outline:none;border-color:#e5b94c}
+  .gate-url-btn{
+    flex:0 0 auto;height:36px;padding:0 14px;
+  }
   .gate-gh-link{
     margin-top:-6px;opacity:0;pointer-events:none;
     font-family:var(--font-mono);font-size:11px;letter-spacing:0.06em;
@@ -1246,6 +1264,11 @@ INDEX_HTML = r"""<!doctype html>
       <input type="file" id="gateFileInput" multiple accept=".skill,.zip,.md,.py,.sh,.js,.ts,.json,.yaml,.yml,.txt" style="display:none">
     </label>
     <button type="button" class="mc-stone-btn" id="enterWorkbenchBtn">Done</button>
+  </div>
+  <div class="gate-url-row" id="gateUrlRow">
+    <label for="gateUrlInput" class="sr-only">GitHub repository or SKILL.md URL</label>
+    <input type="url" class="gate-url-input" id="gateUrlInput" placeholder="Paste GitHub URL to scan..." autocomplete="off">
+    <button type="button" class="mc-stone-btn gate-url-btn" id="gateUrlBtn">Scan URL</button>
   </div>
   <a class="gate-gh-link" id="gateGhLink" href="https://github.com/codezxsWIN/skill_trust" target="_blank" rel="noopener">github.com/codezxsWIN/skill_trust ↗</a>
 </div>
@@ -3172,6 +3195,7 @@ if(scanPanel){
   const setOpen = (open) => {
     stage.classList.toggle("is-open", open);
     stoneRow?.classList.toggle("visible", open);
+    document.getElementById("gateUrlRow")?.classList.toggle("visible", open);
     document.getElementById("gateGhLink")?.classList.toggle("visible", open);
   };
   const dismiss = () => gate.classList.add("dismissed");
@@ -3213,6 +3237,19 @@ if(scanPanel){
     e.preventDefault();
     stage.classList.remove("over");
     handleGateFiles(e.dataTransfer?.files);
+  });
+
+  async function handleGateUrl(){
+    const u = (document.getElementById("gateUrlInput")?.value || "").trim();
+    if(!u) return;
+    dismiss();
+    setScanMode("url");
+    document.getElementById("urlInput").value = u;
+    await scanGitHubUrl();
+  }
+  document.getElementById("gateUrlBtn")?.addEventListener("click", handleGateUrl);
+  document.getElementById("gateUrlInput")?.addEventListener("keydown", e => {
+    if(e.key === "Enter"){ e.preventDefault(); handleGateUrl(); }
   });
 })();
 init();
