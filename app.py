@@ -15,6 +15,7 @@ Serves http://127.0.0.1:8765 implementing DESIGN.md across 9 tabs:
 import argparse
 import base64
 import io
+import os
 import json
 import tempfile
 import zipfile
@@ -317,6 +318,141 @@ def _scan_github_url(url: str) -> dict:
         except URLError as exc:
             last_err = f"Network error fetching {raw_url}: {exc.reason}"
     raise ValueError(last_err)
+
+
+
+def _offline_chat_reply(question: str, scan_result: dict) -> str:
+    q = (question or "").lower()
+    score = int(scan_result.get("risk_score") or 0)
+    verdict = scan_result.get("verdict") or "UNKNOWN"
+    findings = scan_result.get("findings") or []
+    folder = scan_result.get("folder") or "this skill"
+    trust = max(0, 100 - score)
+
+    if not findings:
+        return (
+            f"Good news: '{folder}' scored {trust}/100 trust ({verdict}) with 0 findings. "
+            "No prompt injections, secret reads, or unsafe shell commands were detected. "
+            "You're fine to use it after a quick skim."
+        )
+
+    top = sorted(findings, key=lambda f: int(f.get("points") or 0), reverse=True)
+    worst = top[0]
+    cats = sorted({f.get("category", "") for f in findings if f.get("category")})
+
+    if any(w in q for w in ("worst", "bad", "why", "line", "what", "flag", "fix", "remove", "delete")):
+        lines = [
+            f"The biggest issue is {worst.get('rule_id')} at {worst.get('file')}:{worst.get('line')} (+{worst.get('points')} pts): {worst.get('why')}.",
+            f"Evidence: `{str(worst.get('evidence', ''))[:140]}`.",
+        ]
+        if len(top) > 1:
+            lines.append(f"There are {len(top) - 1} other finding(s) across {', '.join(cats)}.")
+        lines.append("If you still want this skill, remove or rewrite those flagged lines and re-scan.")
+        return " ".join(lines)
+
+    if any(w in q for w in ("safe", "run", "install", "use", "trust", "ok", "should")):
+        if score >= 70:
+            return (
+                f"Short answer: don't install '{folder}' as-is. Risk is {score}/100 ({verdict}) with {len(findings)} flags "
+                f"in {', '.join(cats)}. Worst hit: {worst.get('rule_id')} at {worst.get('file')}:{worst.get('line')}."
+            )
+        if score >= 25:
+            return (
+                f"Proceed with caution ({trust}/100 trust, {len(findings)} flags). "
+                f"Check {worst.get('file')}:{worst.get('line')} ({worst.get('why')}) first to be sure it's expected."
+            )
+        return f"Looks reasonable ({trust}/100 trust). Only minor notes ({len(findings)})."
+
+    return (
+        f"'{folder}' has {trust}/100 trust ({verdict}, {len(findings)} finding(s) in {', '.join(cats)}). "
+        f"Top flag: {worst.get('rule_id')} at {worst.get('file')}:{worst.get('line')} — {worst.get('why')}. "
+        "Ask 'is it safe?' or 'what is the worst line?' for specifics."
+    )
+
+
+def _chat_about_scan(question: str, scan_result: dict, model: str = "") -> dict:
+    question = (question or "").strip()
+    if not question:
+        raise ValueError("Ask a question first.")
+
+    findings = (scan_result.get("findings") or [])[:8]
+    compact_findings = [
+        f"{f.get('rule_id')} ({f.get('category')}, +{f.get('points')} pts) at {f.get('file')}:{f.get('line')}: {f.get('why')} | {str(f.get('evidence',''))[:100]}"
+        for f in findings
+    ]
+    sys_prompt = (
+        "You are SkillGuard's friendly, concise security assistant talking to a vibe coder. "
+        "Answer in 2-4 plain-English sentences using ONLY the provided static scan results. "
+        "Be honest, practical, and never invent findings that aren't listed."
+    )
+    user_prompt = (
+        f"Pack: {scan_result.get('folder', 'unknown')}\n"
+        f"Risk: {scan_result.get('risk_score', 0)}/100 ({scan_result.get('verdict', 'UNKNOWN')})\n"
+        f"Findings:\n" + ("\n".join(compact_findings) if compact_findings else "None") + "\n\n"
+        f"User question: {question}"
+    )
+
+    # 1. Try OpenAI-compatible API if OPENAI_API_KEY is configured
+    api_key = os.environ.get("OPENAI_API_KEY", "").strip()
+    base_url = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
+    if api_key:
+        use_model = model or os.environ.get("SKILLGUARD_CHAT_MODEL", "gpt-4o-mini")
+        try:
+            body = json.dumps({
+                "model": use_model,
+                "messages": [
+                    {"role": "system", "content": sys_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+                "temperature": 0.3,
+                "max_tokens": 220,
+            }).encode("utf-8")
+            req = Request(
+                f"{base_url}/chat/completions",
+                data=body,
+                headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
+                method="POST",
+            )
+            with urlopen(req, timeout=12) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            reply = data["choices"][0]["message"]["content"].strip()
+            return {"mode": "llm", "provider": "openai-compatible", "model": use_model, "reply": reply}
+        except Exception:
+            pass
+
+    # 2. Try local Ollama small model (e.g. llama3.2:1b / qwen2.5:1.5b / phi3:mini)
+    ollama_host = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
+    ollama_model = model or os.environ.get("OLLAMA_MODEL", "llama3.2:1b")
+    try:
+        body = json.dumps({
+            "model": ollama_model,
+            "stream": False,
+            "messages": [
+                {"role": "system", "content": sys_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+        }).encode("utf-8")
+        req = Request(
+            f"{ollama_host}/api/chat",
+            data=body,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urlopen(req, timeout=4) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        reply = (data.get("message") or {}).get("content", "").strip()
+        if reply:
+            return {"mode": "llm", "provider": "ollama", "model": ollama_model, "reply": reply}
+    except Exception:
+        pass
+
+    # 3. Grounded deterministic fallback (always works offline with zero setup)
+    return {
+        "mode": "offline",
+        "provider": "local-guide",
+        "model": "deterministic",
+        "reply": _offline_chat_reply(question, scan_result),
+    }
 
 
 INDEX_HTML = r"""<!doctype html>
@@ -1362,6 +1498,31 @@ INDEX_HTML = r"""<!doctype html>
     box-shadow:inset 2px 2px 0 #0e1017, inset -2px -2px 0 #2c3042 !important;
   }
   .score-num,.kpi-value{color:#f3e7bc !important;text-shadow:2px 2px 0 #000000}
+
+  /* Mini Small-LLM Chat inside Can't Decide card */
+  .mini-chat{
+    border-top:2px solid #000000;padding-top:10px;margin-top:4px;
+    display:flex;flex-direction:column;gap:8px;
+  }
+  .mini-chat-log{
+    max-height:170px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;
+    background:#0d0e14;border:2px solid #000000;padding:8px;
+    box-shadow:inset 1px 1px 0 #07080b, inset -1px -1px 0 #262a3a;
+    font-size:12px;line-height:1.45;
+  }
+  .chat-msg{padding:6px 8px;border:1px solid #262a3a;background:#161822;color:#e6e8f0}
+  .chat-msg.user{background:#23283d;color:#ffffa0;border-color:#444d73;align-self:flex-end;max-width:92%}
+  .chat-msg.bot{align-self:flex-start;max-width:98%}
+  .chat-meta{display:block;font-family:var(--font-mono);font-size:10px;color:#8e94ad;margin-top:4px}
+  .chat-prompts{display:flex;gap:5px;flex-wrap:wrap}
+  .chat-chip{
+    appearance:none;cursor:pointer;background:#14161f;border:1px solid #32364a;
+    color:#c8cde0;font-family:var(--font-mono);font-size:10.5px;padding:3px 7px;
+  }
+  .chat-chip:hover{color:#ffffa0;border-color:#6675b0}
+  .mini-chat-row{display:flex;gap:6px}
+  .mini-chat-row input{flex:1;min-width:0;height:32px;font-size:12px;padding:0 8px}
+  .mini-chat-row button{height:32px;padding:0 10px;font-size:11.5px}
 </style>
 </head>
 <body>
@@ -1577,6 +1738,18 @@ INDEX_HTML = r"""<!doctype html>
               </button>
             </div>
             <div class="tldr-box hidden" id="decideTldrBox"></div>
+            <div class="mini-chat">
+              <div class="chat-prompts">
+                <button type="button" class="chat-chip" data-ask="Is this safe to install?">Is it safe?</button>
+                <button type="button" class="chat-chip" data-ask="What is the worst line and how do I fix it?">Worst line?</button>
+              </div>
+              <div class="mini-chat-log hidden" id="miniChatLog" aria-live="polite"></div>
+              <div class="mini-chat-row">
+                <label for="miniChatInput" class="sr-only">Ask SkillGuard AI about this scroll</label>
+                <input type="text" id="miniChatInput" placeholder="Ask small LLM about this scroll..." autocomplete="off">
+                <button type="button" class="pink-cta" id="miniChatSendBtn">Ask</button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -3627,6 +3800,43 @@ document.getElementById("decideBtn3")?.addEventListener("click", () => {
   }
 });
 
+
+async function sendMiniChat(customQ){
+  const input = document.getElementById("miniChatInput");
+  const btn = document.getElementById("miniChatSendBtn");
+  const log = document.getElementById("miniChatLog");
+  const q = (customQ || input?.value || "").trim();
+  if(!q || !log) return;
+  if(!customQ && input) input.value = "";
+  log.classList.remove("hidden");
+  log.innerHTML += `<div class="chat-msg user">${esc(q)}</div>`;
+  log.scrollTop = log.scrollHeight;
+  if(btn){ btn.disabled = true; btn.textContent = "..."; }
+  try{
+    const r = await fetch("/api/chat", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({question: q, result: state.lastResult || {}})
+    });
+    const data = await r.json();
+    const reply = data.reply || data.error || "Could not answer right now.";
+    const tag = data.mode === "llm" ? `${data.provider} · ${data.model}` : "local guide · start Ollama for live LLM";
+    log.innerHTML += `<div class="chat-msg bot">${esc(reply)}<span class="chat-meta">${esc(tag)}</span></div>`;
+  }catch(e){
+    log.innerHTML += `<div class="chat-msg bot">Chat error: ${esc(e.message)}</div>`;
+  }finally{
+    if(btn){ btn.disabled = false; btn.textContent = "Ask"; }
+    log.scrollTop = log.scrollHeight;
+  }
+}
+document.getElementById("miniChatSendBtn")?.addEventListener("click", () => sendMiniChat());
+document.getElementById("miniChatInput")?.addEventListener("keydown", e => {
+  if(e.key === "Enter"){ e.preventDefault(); sendMiniChat(); }
+});
+document.querySelectorAll(".chat-chip[data-ask]").forEach(b => {
+  b.addEventListener("click", () => sendMiniChat(b.dataset.ask));
+});
+
 init();
 </script>
 </body>
@@ -3756,6 +3966,17 @@ class Handler(BaseHTTPRequestHandler):
                 except ValueError as exc:
                     return self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
                 return self._send_json({"result": result, "sarif": to_sarif(result)})
+
+            elif path == "/api/chat":
+                data = self._read_json()
+                question = (data.get("question") or "").strip()
+                scan_res = data.get("result") or {}
+                model = (data.get("model") or "").strip()
+                try:
+                    reply = _chat_about_scan(question, scan_res, model=model)
+                except ValueError as exc:
+                    return self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return self._send_json(reply)
 
             elif path == "/api/llm-review":
                 data = self._read_json()

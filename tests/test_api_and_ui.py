@@ -125,6 +125,12 @@ class TestSkillGuardWebApp(unittest.TestCase):
             self._req("/api/scan-url", "POST", {"url": "http://127.0.0.1:8765/api/health"})
         self.assertEqual(ctx.exception.code, 400)
 
+        # 4. Small-LLM conversational chat endpoint (/api/chat) returns grounded reply
+        st_c, chat_res = self._req("/api/chat", "POST", {"question": "Is this safe?", "result": res["result"]})
+        self.assertEqual(st_c, 200)
+        self.assertIn(chat_res["mode"], {"llm", "offline"})
+        self.assertTrue(len(chat_res["reply"]) > 15)
+
 
 if __name__ == "__main__":
     unittest.main()
