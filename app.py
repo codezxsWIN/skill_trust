@@ -191,14 +191,14 @@ INDEX_HTML = r"""<!doctype html>
 <title>SkillGuard — Static Security &amp; Trust Workbench for AI Agent Skills</title>
 <style>
   :root{
-    --color-canvas:#06090f;
-    --color-surface:#0c121d;
-    --color-surface-elevated:#121b2b;
-    --color-surface-hover:#182438;
-    --color-border:#1e2b40;
-    --color-border-strong:#2d405e;
-    --color-text:#f1f5f9;
-    --color-text-muted:#9db0c9;
+    --color-canvas:#08090c;
+    --color-surface:#111216;
+    --color-surface-elevated:#17191e;
+    --color-surface-hover:#1f2229;
+    --color-border:rgba(255,255,255,0.08);
+    --color-border-strong:rgba(255,255,255,0.16);
+    --color-text:#f5f4f0;
+    --color-text-muted:#9ca0aa;
     --color-code:#7dd3fc;
     --color-accent:#0284c7;
     --color-accent-hover:#0369a1;
@@ -273,54 +273,116 @@ INDEX_HTML = r"""<!doctype html>
     border-bottom:1px solid var(--color-border);
   }
   .topbar{
-    max-width:1320px;margin:0 auto;padding:var(--space-3) var(--space-5);
-    display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);flex-wrap:wrap;
+    max-width:1400px;margin:0 auto;padding:10px var(--space-5);height:52px;
+    display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);
   }
-  .brand{display:flex;align-items:center;gap:var(--space-3);min-width:0;max-width:100%}
-  .brand > div:last-child{min-width:0}
+  .brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .brand > div:last-child{min-width:0;display:flex;align-items:baseline;gap:10px}
   .brand-mark{
-    width:34px;height:34px;border-radius:var(--radius-md);
+    width:28px;height:28px;border-radius:7px;
     background:var(--color-surface-elevated);border:1px solid var(--color-border-strong);
     display:grid;place-items:center;color:var(--color-accent-bright);flex-shrink:0;
   }
-  .brand-title{margin:0;font-size:1rem;font-weight:700;letter-spacing:-0.015em}
-  .brand-sub{font-size:var(--text-xs);color:var(--color-text-muted)}
-  .meta-badges{display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap}
+  .brand-title{margin:0;font-size:0.9375rem;font-weight:650;letter-spacing:-0.02em}
+  .brand-sub{font-size:var(--text-xs);color:var(--color-text-muted);white-space:nowrap}
+  .meta-badges{display:flex;align-items:center;gap:8px}
   .tag{
-    font-size:var(--text-xs);font-weight:600;padding:2px 9px;border-radius:var(--radius-pill);
-    background:var(--color-surface-elevated);color:var(--color-text-muted);border:1px solid var(--color-border);
+    font-size:11px;font-weight:500;padding:3px 8px;border-radius:var(--radius-pill);
+    background:transparent;color:var(--color-text-muted);border:1px solid var(--color-border);
     font-variant-numeric:tabular-nums;white-space:nowrap;
   }
-  .tag.accent{color:var(--color-code);border-color:rgba(56,189,248,0.35)}
+  .tag.accent{color:var(--color-code);border-color:rgba(56,189,248,0.28)}
+  .kbd-hint{
+    font-family:var(--font-mono);font-size:11px;color:var(--color-text-muted);
+    background:var(--color-surface-elevated);border:1px solid var(--color-border);
+    border-radius:5px;padding:2px 6px;
+  }
 
+  .app-shell{
+    max-width:1400px;margin:0 auto;display:grid;
+    grid-template-columns:220px minmax(0,1fr);gap:0;min-height:calc(100vh - 52px);
+  }
   .tabstrip-wrap{
-    max-width:1320px;margin:0 auto;padding:0 var(--space-5);
-    overflow-x:auto;scrollbar-width:thin;
+    position:sticky;top:52px;height:calc(100vh - 52px);overflow-y:auto;
+    padding:var(--space-5) var(--space-3);border-right:1px solid var(--color-border);
+    background:var(--color-canvas);
   }
-  .tabstrip{
-    display:flex;gap:var(--space-1);min-width:max-content;
+  .tabstrip{display:flex;flex-direction:column;gap:2px}
+  .nav-group-label{
+    font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.08em;
+    color:rgba(156,160,170,0.65);padding:14px 10px 6px;user-select:none;
   }
+  .nav-group-label:first-child{padding-top:2px}
   .tab-btn{
-    background:transparent;color:var(--color-text-muted);
-    border:none;border-bottom:2px solid transparent;
-    padding:10px 13px;min-height:40px;cursor:pointer;
-    font-family:inherit;font-size:var(--text-sm);font-weight:600;
-    display:inline-flex;align-items:center;gap:7px;white-space:nowrap;
-    transition:color 150ms ease,border-color 150ms ease,background-color 150ms ease;
+    width:100%;background:transparent;color:var(--color-text-muted);
+    border:none;border-radius:7px;padding:7px 10px;min-height:34px;cursor:pointer;
+    font-family:inherit;font-size:13px;font-weight:500;text-align:left;
+    display:flex;align-items:center;justify-content:space-between;gap:8px;white-space:nowrap;
   }
-  .tab-btn:hover{color:var(--color-text);background:rgba(24,36,56,0.45)}
+  .tab-btn:hover{color:var(--color-text);background:rgba(255,255,255,0.04)}
   .tab-btn[aria-selected="true"]{
-    color:var(--color-text);border-bottom-color:var(--color-accent-bright);
+    color:var(--color-text);background:var(--color-surface-elevated);font-weight:600;
   }
   .tab-count{
-    font-size:11px;padding:1px 6px;border-radius:var(--radius-pill);
-    background:var(--color-surface-elevated);color:var(--color-text-muted);
+    font-size:10.5px;padding:1px 6px;border-radius:var(--radius-pill);
+    background:rgba(255,255,255,0.06);color:var(--color-text-muted);
     font-variant-numeric:tabular-nums;
   }
 
-  main{max-width:1320px;margin:0 auto;padding:var(--space-5)}
-  .stack{display:grid;gap:var(--space-4)}
+  main{
+    width:100%;max-width:1040px;margin:0 auto;
+    padding:var(--space-6) var(--space-8) 64px;
+  }
+  .stack{display:grid;gap:var(--space-5)}
   .stack > *{min-width:0}
+
+  .actions-menu{position:relative}
+  .actions-menu > summary{
+    list-style:none;cursor:pointer;user-select:none;
+    font-size:12px;font-weight:500;color:var(--color-text-muted);
+    background:var(--color-surface-elevated);border:1px solid var(--color-border);
+    border-radius:7px;padding:6px 11px;display:inline-flex;align-items:center;gap:6px;
+  }
+  .actions-menu > summary::-webkit-details-marker{display:none}
+  .actions-menu > summary:hover{color:var(--color-text);border-color:var(--color-border-strong)}
+  .actions-popover{
+    position:absolute;right:0;top:calc(100% + 6px);z-index:20;
+    min-width:170px;background:var(--color-surface-elevated);
+    border:1px solid var(--color-border-strong);border-radius:10px;
+    padding:6px;display:flex;flex-direction:column;gap:2px;
+    box-shadow:0 12px 32px rgba(0,0,0,0.55);
+  }
+  .actions-popover .btn{
+    width:100%;justify-content:flex-start;background:transparent;border:none;
+    color:var(--color-text);font-size:12.5px;font-weight:500;padding:7px 10px;
+  }
+  .actions-popover .btn:hover{background:rgba(255,255,255,0.06)}
+
+  .disclosure{
+    margin-top:var(--space-4);border-top:1px solid var(--color-border);padding-top:var(--space-3);
+  }
+  .disclosure > summary{
+    cursor:pointer;font-size:12px;font-weight:500;color:var(--color-text-muted);
+    list-style:none;display:inline-flex;align-items:center;gap:6px;user-select:none;
+  }
+  .disclosure > summary::-webkit-details-marker{display:none}
+  .disclosure > summary:hover{color:var(--color-text)}
+  .disclosure > summary::before{content:"▸";font-size:11px;transition:transform 150ms ease}
+  .disclosure[open] > summary::before{transform:rotate(90deg)}
+  .disclosure-body{padding-top:var(--space-3)}
+
+  @media(max-width:900px){
+    .brand-sub,.kbd-hint{display:none}
+    .app-shell{grid-template-columns:minmax(0,1fr)}
+    .tabstrip-wrap{
+      position:static;height:auto;border-right:none;border-bottom:1px solid var(--color-border);
+      padding:6px var(--space-3);overflow-x:auto;
+    }
+    .tabstrip{flex-direction:row;min-width:max-content;gap:4px}
+    .nav-group-label{display:none}
+    .tab-btn{width:auto;padding:6px 10px}
+    main{padding:var(--space-4)}
+  }
   .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-3)}
   .two-col{display:grid;grid-template-columns:minmax(280px,1fr) minmax(0,2.1fr);gap:var(--space-4);align-items:start}
   .split-equal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4);align-items:start}
@@ -544,6 +606,18 @@ INDEX_HTML = r"""<!doctype html>
     .verdict-hero{grid-template-columns:1fr;justify-items:start;padding:var(--space-4)}
     .stage-card{grid-template-columns:1fr}
   }
+  @keyframes fadeSlideUp{
+    from{opacity:0;transform:translateY(4px)}
+    to{opacity:1;transform:none}
+  }
+  h1,h2,h3{letter-spacing:-0.025em}
+  .num,.kpi b,.score-ring text{font-variant-numeric:tabular-nums}
+  section[role="tabpanel"]:not(.hidden){animation:fadeSlideUp 180ms cubic-bezier(0.22,1,0.36,1) both}
+  .panel,.btn,.tab-btn,tbody tr{transition:background-color 160ms ease,border-color 160ms ease,color 160ms ease}
+  @media(prefers-reduced-motion:reduce){
+    section[role="tabpanel"]:not(.hidden){animation:none}
+    .panel,.btn,.tab-btn,tbody tr{transition:none}
+  }
 </style>
 </head>
 <body>
@@ -560,30 +634,36 @@ INDEX_HTML = r"""<!doctype html>
       </div>
       <div>
         <h1 class="brand-title">SkillGuard</h1>
-        <div class="brand-sub">Static security scanner &amp; SkillTrust benchmark for AI agent skills</div>
+        <div class="brand-sub">AI Agent Security Workbench</div>
       </div>
     </div>
     <div class="meta-badges">
-      <span class="tag accent" id="verBadge">v3.0.0</span>
-      <span class="tag">Read-only static analysis</span>
+      <span class="kbd-hint">Ctrl+K</span>
+      <span class="tag accent" id="verBadge">v3.1.0</span>
       <span class="tag" id="corpusBadge">Corpus loading...</span>
     </div>
   </div>
-
-  <div class="tabstrip-wrap">
-    <div class="tabstrip" role="tablist" aria-label="SkillGuard sections">
-      <button role="tab" class="tab-btn" id="tabbtn-scanner" aria-selected="true" aria-controls="panel-scanner" data-tab="scanner">Scanner</button>
-      <button role="tab" class="tab-btn" id="tabbtn-benchmarks" aria-selected="false" aria-controls="panel-benchmarks" data-tab="benchmarks" tabindex="-1">Benchmarks</button>
-      <button role="tab" class="tab-btn" id="tabbtn-leaderboard" aria-selected="false" aria-controls="panel-leaderboard" data-tab="leaderboard" tabindex="-1">SkillTrust Leaderboard <span class="tab-count" id="countCorpus">0</span></button>
-      <button role="tab" class="tab-btn" id="tabbtn-competitors" aria-selected="false" aria-controls="panel-competitors" data-tab="competitors" tabindex="-1">Competitor Matrix</button>
-      <button role="tab" class="tab-btn" id="tabbtn-threats" aria-selected="false" aria-controls="panel-threats" data-tab="threats" tabindex="-1">Threat Evolution</button>
-      <button role="tab" class="tab-btn" id="tabbtn-llm" aria-selected="false" aria-controls="panel-llm" data-tab="llm" tabindex="-1">LLM Review</button>
-      <button role="tab" class="tab-btn" id="tabbtn-events" aria-selected="false" aria-controls="panel-events" data-tab="events" tabindex="-1">Live Events <span class="tab-count" id="countEvents">0</span></button>
-      <button role="tab" class="tab-btn" id="tabbtn-api" aria-selected="false" aria-controls="panel-api" data-tab="api" tabindex="-1">API &amp; Health</button>
-      <button role="tab" class="tab-btn" id="tabbtn-rules" aria-selected="false" aria-controls="panel-rules" data-tab="rules" tabindex="-1">Rules <span class="tab-count" id="countRules">0</span></button>
-    </div>
-  </div>
 </header>
+
+<div class="app-shell">
+  <aside class="tabstrip-wrap" aria-label="Primary navigation">
+    <div class="tabstrip" role="tablist" aria-label="SkillGuard sections">
+      <div class="nav-group-label">Inspect</div>
+      <button role="tab" class="tab-btn" id="tabbtn-scanner" aria-selected="true" aria-controls="panel-scanner" data-tab="scanner"><span>Scanner</span></button>
+      <button role="tab" class="tab-btn" id="tabbtn-llm" aria-selected="false" aria-controls="panel-llm" data-tab="llm" tabindex="-1"><span>LLM Review</span></button>
+      <button role="tab" class="tab-btn" id="tabbtn-rules" aria-selected="false" aria-controls="panel-rules" data-tab="rules" tabindex="-1"><span>Rules</span><span class="tab-count" id="countRules">0</span></button>
+
+      <div class="nav-group-label">Evaluate</div>
+      <button role="tab" class="tab-btn" id="tabbtn-benchmarks" aria-selected="false" aria-controls="panel-benchmarks" data-tab="benchmarks" tabindex="-1"><span>Benchmarks</span></button>
+      <button role="tab" class="tab-btn" id="tabbtn-leaderboard" aria-selected="false" aria-controls="panel-leaderboard" data-tab="leaderboard" tabindex="-1"><span>SkillTrust</span><span class="tab-count" id="countCorpus">0</span></button>
+      <button role="tab" class="tab-btn" id="tabbtn-competitors" aria-selected="false" aria-controls="panel-competitors" data-tab="competitors" tabindex="-1"><span>Competitors</span></button>
+      <button role="tab" class="tab-btn" id="tabbtn-threats" aria-selected="false" aria-controls="panel-threats" data-tab="threats" tabindex="-1"><span>Threats</span></button>
+
+      <div class="nav-group-label">System</div>
+      <button role="tab" class="tab-btn" id="tabbtn-events" aria-selected="false" aria-controls="panel-events" data-tab="events" tabindex="-1"><span>Live Events</span><span class="tab-count" id="countEvents">0</span></button>
+      <button role="tab" class="tab-btn" id="tabbtn-api" aria-selected="false" aria-controls="panel-api" data-tab="api" tabindex="-1"><span>API &amp; Health</span></button>
+    </div>
+  </aside>
 
 <main id="main-workspace">
   <!-- 1. SCANNER -->
@@ -631,12 +711,15 @@ INDEX_HTML = r"""<!doctype html>
           <h2>Inspection report</h2>
           <div class="muted num" style="font-size:var(--text-xs)" id="resultMeta">Ready to scan</div>
         </div>
-        <div class="row">
-          <button type="button" class="btn secondary sm" id="sendToLlmBtn">Send to LLM review</button>
-          <button type="button" class="btn secondary sm" id="exportJsonBtn">Export JSON</button>
-          <button type="button" class="btn secondary sm" id="exportSarifBtn">Export SARIF</button>
-          <button type="button" class="btn secondary sm" id="exportHtmlBtn">Export HTML</button>
-        </div>
+        <details class="actions-menu">
+          <summary>Actions ▾</summary>
+          <div class="actions-popover">
+            <button type="button" class="btn" id="sendToLlmBtn">Send to LLM review</button>
+            <button type="button" class="btn" id="exportJsonBtn">Export JSON</button>
+            <button type="button" class="btn" id="exportSarifBtn">Export SARIF</button>
+            <button type="button" class="btn" id="exportHtmlBtn">Export HTML</button>
+          </div>
+        </details>
       </div>
 
       <div class="verdict-hero" id="verdictHero">
@@ -657,11 +740,16 @@ INDEX_HTML = r"""<!doctype html>
             <span class="pill" id="trustPill">SkillTrust A+</span>
             <span class="muted num" style="font-size:var(--text-xs)" id="findingSummary">0 findings</span>
           </div>
+        </div>
+      </div>
 
+      <details class="disclosure">
+        <summary>SkillTrust criteria breakdown</summary>
+        <div class="disclosure-body">
           <div class="criteria-grid" id="trustCriteriaGrid"></div>
           <div class="checks-row" id="trustChecksRow"></div>
         </div>
-      </div>
+      </details>
 
       <div class="table-wrap">
         <table>
@@ -1078,6 +1166,7 @@ INDEX_HTML = r"""<!doctype html>
     </div>
   </section>
 </main>
+</div>
 
 <script>
 const CIRCUMFERENCE = 2 * Math.PI * 42; // 263.89
@@ -1801,6 +1890,14 @@ async function init(){
   await Promise.all([loadCorpus(), loadMutations(), loadOpenApi(), loadEvents(), scanFolder("examples/risky-skill", false)]);
   if(requestedTab === "api") await probeEndpoint("/api/health");
 }
+document.addEventListener("keydown", e => {
+  if((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k"){
+    e.preventDefault();
+    const active = document.querySelector('section[role="tabpanel"]:not(.hidden) input[type="text"], #folderInput');
+    if(active){ active.focus(); active.select?.(); }
+  }
+});
+
 init();
 </script>
 </body>
