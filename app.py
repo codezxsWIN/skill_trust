@@ -964,7 +964,8 @@ INDEX_HTML = r"""<!doctype html>
   /* === PRE-LOAD INTERACTIVE MINECRAFT SCROLL WITH RED RIBBON === */
   #entryGate{
     position:fixed;inset:0;z-index:160;
-    background:
+    background-color:#09090b;
+    background-image:
       radial-gradient(ellipse 46% 58% at 50% 46%, rgba(44,35,25,0.52) 0%, rgba(13,12,11,0.97) 64%, #09090b 100%);
     display:flex;flex-direction:column;align-items:center;justify-content:center;
     gap:20px;padding:24px;
