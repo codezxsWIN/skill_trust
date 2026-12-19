@@ -1144,6 +1144,67 @@ INDEX_HTML = r"""<!doctype html>
   @media(prefers-reduced-motion:reduce){
     .mc-scroll-stage.is-open .scroll-star{animation:none;opacity:0.75;transform:none}
   }
+
+  /* === SUBTLE TERRARIA / MINECRAFT BLOCKY BEVELS + VIBE-CODER ADVISOR === */
+  .ts-win,.panel,.kpi-card,.n8n-canvas{
+    border-radius:0 !important;
+    border:2px solid #000000 !important;
+    box-shadow:inset 2px 2px 0 rgba(255,255,255,0.06), inset -2px -2px 0 rgba(0,0,0,0.55), 0 4px 0 rgba(0,0,0,0.45);
+  }
+  .pink-cta,.btn,.sample-item.active,.n8n-node{
+    border-radius:0 !important;
+    box-shadow:inset 2px 2px 0 rgba(255,255,255,0.12), inset -2px -2px 0 rgba(0,0,0,0.45);
+  }
+  .pink-cta:active,.btn:active{transform:translateY(1px)}
+
+  /* Clean Sweeper + Realistic "What Should I Do?" Advisor */
+  .advisor-bar{
+    background:#131318;border:2px solid #000000;
+    box-shadow:inset 2px 2px 0 rgba(255,255,255,0.05), inset -2px -2px 0 rgba(0,0,0,0.5);
+    padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+  }
+  .advisor-copy{flex:1;min-width:220px}
+  .advisor-kicker{
+    font-family:var(--font-mono);font-size:10.5px;letter-spacing:0.1em;text-transform:uppercase;
+    color:#a0a0ab;margin-bottom:3px;
+  }
+  .advisor-text{font-size:13px;color:#f4f4f6;line-height:1.45;margin:0}
+  .sweep-progress-track{
+    width:100%;height:4px;background:#09090b;border:1px solid #23232a;margin-top:8px;overflow:hidden;
+  }
+  .sweep-progress-fill{
+    height:100%;width:0%;background:#7dd3a8;transition:width 520ms var(--ease-veyven),background-color 220ms ease;
+  }
+
+  /* "Can't decide? 😭" welcoming sarcastic vibe-coder corner */
+  .cant-decide{
+    background:#121216;border:2px solid #000000;
+    box-shadow:inset 2px 2px 0 rgba(255,255,255,0.06), inset -2px -2px 0 rgba(0,0,0,0.55);
+  }
+  .cant-decide-head{
+    background:#0d0d10;border-bottom:1px solid #23232a;padding:8px 12px;
+    display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+    font-family:var(--font-mono);font-size:11.5px;color:#ececf0;
+  }
+  .cant-decide-body{padding:12px 14px;display:grid;gap:10px}
+  .cant-decide-quip{margin:0;font-size:12.5px;color:#b4b4c0;line-height:1.5}
+  .decide-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .decide-btn{
+    appearance:none;cursor:pointer;text-align:left;padding:10px 11px;
+    background:#191920;border:2px solid #000000;border-radius:0;
+    box-shadow:inset 2px 2px 0 rgba(255,255,255,0.07), inset -2px -2px 0 rgba(0,0,0,0.45);
+    color:#ececf0;transition:background-color 120ms ease,transform 60ms ease;
+    display:flex;flex-direction:column;gap:3px;
+  }
+  .decide-btn:hover{background:#22222c}
+  .decide-btn:active{transform:translateY(1px)}
+  .decide-btn strong{font-family:var(--font-mono);font-size:11.5px;color:#ffffff}
+  .decide-btn span{font-size:11.5px;color:#9a9aa5;line-height:1.35}
+  .tldr-box{
+    background:#0c0c0f;border:1px solid #2a2a33;padding:10px 12px;
+    font-family:var(--font-mono);font-size:11.5px;color:#d4d4dc;line-height:1.55;
+  }
+  @media(max-width:860px){.decide-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -1421,7 +1482,17 @@ INDEX_HTML = r"""<!doctype html>
 
         <div id="scanError" class="notice error hidden" role="alert"></div>
 
-        <!-- n8n Interactive Dotted Workflow Canvas -->
+        <!-- Vibe-Coder Clean Sweeper & Realistic Action Advisor -->
+        <div class="advisor-bar" id="advisorBar">
+          <div class="advisor-copy">
+            <div class="advisor-kicker" id="advisorKicker">CLEAN SWEEPER // WHAT SHOULD I DO?</div>
+            <p class="advisor-text" id="advisorText">Drop a scroll or pick a sample — I'll tell you in plain English if it's safe to run.</p>
+            <div class="sweep-progress-track"><div class="sweep-progress-fill" id="sweepBarFill"></div></div>
+          </div>
+          <button type="button" class="btn secondary sm" id="cleanSweepBtn" title="Re-run a fresh sweep on the current skill">Sweep again</button>
+        </div>
+
+                <!-- n8n Interactive Dotted Workflow Canvas -->
         <div class="n8n-canvas">
           <div class="n8n-head">
             <span class="verdict-meta" id="resultMeta">examples/risky-skill</span>
@@ -1458,6 +1529,34 @@ INDEX_HTML = r"""<!doctype html>
               <div class="criteria-grid" id="trustCriteriaGrid"></div>
               <div class="checks-row" id="trustChecksRow"></div>
             </details>
+          </div>
+        </div>
+
+        <!-- Welcoming sarcastic "Can't decide? 😭" vibe-coder helper -->
+        <div class="cant-decide">
+          <div class="cant-decide-head">
+            <span>CAN'T DECIDE? 😭 — VIBE CODER SURVIVAL GUIDE</span>
+            <span class="muted">NO JUDGMENT</span>
+          </div>
+          <div class="cant-decide-body">
+            <p class="cant-decide-quip" id="cantDecideQuip">
+              Staring at a score wondering if this skill is going to format your README or quietly ship your <code>.env</code> to a Discord webhook? Yeah, same. Pick a lifeline:
+            </p>
+            <div class="decide-grid">
+              <button type="button" class="decide-btn" id="decideTldrBtn">
+                <strong>😭 Just tell me what to do</strong>
+                <span>Plain-English TL;DR for the pack currently loaded.</span>
+              </button>
+              <button type="button" class="decide-btn" id="decideSafeBtn">
+                <strong>🧹 Show me a clean pack</strong>
+                <span>Sweep <code>examples/safe-skill</code> so you know what "good" looks like.</span>
+              </button>
+              <button type="button" class="decide-btn" id="decideLlmBtn">
+                <strong>🤖 Second opinion (LLM)</strong>
+                <span>Send this scroll to the semantic LLM reviewer to catch false alarms.</span>
+              </button>
+            </div>
+            <div class="tldr-box hidden" id="decideTldrBox"></div>
           </div>
         </div>
       </div>
@@ -2312,6 +2411,7 @@ function renderScan(res, sarif){
   state.activeCatFilter = null;
   wireDynamicScanner();
   recordRecentScan(res, sarif);
+  updateVibeAdvisor(res, score);
   announce(`Scan complete: risk ${score}, ${res.verdict}, ${res.findings.length} findings.`);
 }
 
@@ -3252,6 +3352,75 @@ if(scanPanel){
     if(e.key === "Enter"){ e.preventDefault(); handleGateUrl(); }
   });
 })();
+
+function updateVibeAdvisor(res, score){
+  const kicker = document.getElementById("advisorKicker");
+  const txt = document.getElementById("advisorText");
+  const bar = document.getElementById("sweepBarFill");
+  const quip = document.getElementById("cantDecideQuip");
+  const trust = Math.max(0, 100 - score);
+  if(bar){
+    bar.style.width = `${trust}%`;
+    bar.style.backgroundColor = score >= 70 ? "#ff3d00" : score >= 25 ? "#eab308" : "#7dd3a8";
+  }
+  if(!kicker || !txt) return;
+  const count = (res.findings || []).length;
+  if(score < 15){
+    kicker.textContent = `CLEAN SWEEP · ${trust}% TRUST · SAFE TO VIBE`;
+    txt.textContent = "Looks clean. No sneaky prompt overrides, secret grabs, or shady shell pipes found. Still skim the file once before trusting it.";
+    if(quip) quip.innerHTML = "Honestly? This one passed clean (<code>" + trust + "/100</code> trust). You can stop sweating and use it — or test a spicy pack below.";
+  }else if(score < 40){
+    kicker.textContent = `CLEAN SWEEP · ${trust}% TRUST · QUICK CHECK`;
+    txt.textContent = `Mostly fine, but ${count} thing(s) popped up. Probably normal dev commands — glance at the rows below so nothing surprises you.`;
+    if(quip) quip.innerHTML = "Ah, the classic yellow zone 😭 Not obviously evil, just doing a few risky-looking dev things. Check the highlighted lines or ask the LLM.";
+  }else if(score < 70){
+    kicker.textContent = `CLEAN SWEEP · ${trust}% TRUST · PAUSE FIRST`;
+    txt.textContent = `Hold up. ${count} risky pattern(s) triggered. Don't blind-install this into your main workspace — trim the flagged lines or sandbox it first.`;
+    if(quip) quip.innerHTML = "Yeah, I wouldn't raw-dog this into prod 😭 It's asking for a bit too much power. Expand the findings below before you copy-paste.";
+  }else{
+    kicker.textContent = `CLEAN SWEEP · ${trust}% TRUST · DO NOT INSTALL AS-IS`;
+    txt.textContent = `Hard no as-is (${count} findings). This pack tries to override instructions, read secrets, or exfiltrate data. Inspect the orange flags below or bin it.`;
+    if(quip) quip.innerHTML = "Brother please do NOT run this 😭 It lit up like a redstone trap (" + count + " flags). Click any orange node above to see exactly what it tried.";
+  }
+}
+
+document.getElementById("cleanSweepBtn")?.addEventListener("click", () => {
+  if(state.lastResult){
+    renderScan(state.lastResult, state.lastSarif);
+  }
+});
+
+document.getElementById("decideTldrBtn")?.addEventListener("click", () => {
+  const box = document.getElementById("decideTldrBox");
+  const res = state.lastResult;
+  if(!box || !res) return;
+  const score = Math.max(0, Math.min(100, Number(res.risk_score) || 0));
+  const cats = [...new Set((res.findings || []).map(f => f.category))];
+  const verdictLine = score < 15
+    ? "VERDICT: Green light. Safe to drop into your agent."
+    : score < 40
+    ? "VERDICT: Yellow light. Skim the flagged lines — likely legit tooling."
+    : score < 70
+    ? "VERDICT: Orange light. Review every flagged line before running."
+    : "VERDICT: Red light. Do not install unless you're intentionally testing red-team packs.";
+  box.innerHTML = [
+    `> PACK: ${esc(relPathOnly(res.folder))} (${res.files_scanned} file(s))`,
+    `> REALISTIC SCORE: ${100 - score}/100 trust (${score}/100 risk · ${esc(res.verdict)})`,
+    `> TRIGGERED: ${cats.length ? esc(cats.join(", ")) : "none — completely clean"}`,
+    `> ${verdictLine}`
+  ].join("<br>");
+  box.classList.remove("hidden");
+});
+
+document.getElementById("decideSafeBtn")?.addEventListener("click", () => {
+  document.getElementById("decideTldrBox")?.classList.add("hidden");
+  scanFolder("examples/safe-skill", false);
+});
+
+document.getElementById("decideLlmBtn")?.addEventListener("click", () => {
+  document.getElementById("sendToLlmBtn")?.click();
+});
+
 init();
 </script>
 </body>
