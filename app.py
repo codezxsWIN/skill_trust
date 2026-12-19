@@ -1206,6 +1206,162 @@ INDEX_HTML = r"""<!doctype html>
     font-family:var(--font-mono);font-size:11.5px;color:#d4d4dc;line-height:1.55;
   }
   @media(max-width:860px){.decide-grid{grid-template-columns:1fr}}
+
+  /* === COHESIVE MINECRAFT + TERRARIA WORKBENCH STYLING (MATCHES SCROLL GATE) === */
+  body{
+    background-color:#111216;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.025) 2px, transparent 2px),
+      linear-gradient(90deg, rgba(255,255,255,0.025) 2px, transparent 2px);
+    background-size:32px 32px;
+  }
+
+  /* Terraria / Minecraft deepslate top bar */
+  .topbar-wrap{
+    background:#171922;
+    border-bottom:2px solid #000000;
+    box-shadow:inset 0 -2px 0 #2e3242, 0 4px 0 rgba(0,0,0,0.55);
+  }
+  .brand-name{
+    font-family:"Cascadia Mono","JetBrains Mono",ui-monospace,Consolas,monospace;
+    font-size:15px;font-weight:700;color:#f3e7bc;
+    text-shadow:2px 2px 0 #000000;letter-spacing:0.04em;
+  }
+  .brand-nodes i{border-radius:0 !important;border-color:#f3e7bc}
+  .brand-nodes i:nth-child(2){background:#dc2626;border-color:#dc2626}
+
+  /* Classic Minecraft stone nav tabs & buttons across the entire workbench */
+  .tab-btn{
+    border-radius:0 !important;
+    background:linear-gradient(180deg, #323544 0%, #262936 100%);
+    border:2px solid #000000 !important;
+    box-shadow:inset 2px 2px 0 #4a4f66, inset -2px -2px 0 #171921;
+    color:#d4d8e8;text-shadow:1px 1px 0 #000000;
+    padding:5px 12px;margin:0 2px;
+  }
+  .tab-btn:hover{
+    background:linear-gradient(180deg, #4b5680 0%, #3a4366 100%);
+    box-shadow:inset 2px 2px 0 #707eb0, inset -2px -2px 0 #242a40;
+    color:#ffffa0;
+  }
+  .tab-btn[aria-selected="true"]{
+    background:linear-gradient(180deg, #868686 0%, #737373 100%) !important;
+    box-shadow:inset 2px 2px 0 #b4b4b4, inset -2px -3px 0 #4c4c4c !important;
+    color:#ffffa0 !important;border-bottom:2px solid #000000 !important;
+  }
+
+  .pink-cta,.btn:not(.secondary){
+    background:linear-gradient(180deg, #868686 0%, #737373 100%) !important;
+    border:2px solid #000000 !important;border-radius:0 !important;
+    box-shadow:inset 2px 2px 0 #b4b4b4, inset -2px -3px 0 #4c4c4c !important;
+    color:#ffffff !important;text-shadow:2px 2px 0 #383838 !important;
+    font-family:"Cascadia Mono","JetBrains Mono",ui-monospace,Consolas,monospace;
+    font-weight:700;
+  }
+  .pink-cta:hover,.btn:not(.secondary):hover{
+    background:linear-gradient(180deg, #7e8cc4 0%, #6673a8 100%) !important;
+    box-shadow:inset 2px 2px 0 #a8b6eb, inset -2px -3px 0 #47517a !important;
+    color:#ffffa0 !important;
+  }
+  .btn.secondary,.mode-seg button,.seg button{
+    background:linear-gradient(180deg, #2d3040 0%, #222532 100%) !important;
+    border:2px solid #000000 !important;border-radius:0 !important;
+    box-shadow:inset 2px 2px 0 #444961, inset -2px -2px 0 #151720 !important;
+    color:#d4d8e8 !important;text-shadow:1px 1px 0 #000000;
+  }
+  .btn.secondary:hover,.mode-seg button:hover,.seg button:hover{
+    background:linear-gradient(180deg, #3e4563 0%, #2f354d 100%) !important;
+    color:#ffffa0 !important;
+  }
+  .mode-seg button.active,.seg button.active{
+    background:linear-gradient(180deg, #868686 0%, #737373 100%) !important;
+    box-shadow:inset 2px 2px 0 #b4b4b4, inset -2px -2px 0 #4c4c4c !important;
+    color:#ffffa0 !important;
+  }
+  .mode-seg,.seg{background:#0b0c10 !important;border:2px solid #000000 !important;padding:2px;gap:2px}
+
+  /* Terraria-style inventory panels & recessed dark slots */
+  .ts-win,.panel,.kpi-card,.advisor-bar,.cant-decide{
+    background:#1b1d27 !important;
+    border:2px solid #000000 !important;border-radius:0 !important;
+    box-shadow:
+      inset 2px 2px 0 #363a4f,
+      inset -2px -2px 0 #0f1016,
+      0 4px 0 rgba(0,0,0,0.55) !important;
+  }
+  .ts-titlebar,.cant-decide-head{
+    background:#13151d !important;
+    border-bottom:2px solid #000000 !important;
+    box-shadow:inset 0 1px 0 #2e3245;
+    color:#f3e7bc !important;text-shadow:1px 1px 0 #000000;
+  }
+  .n8n-canvas{
+    background-color:#13151d !important;
+    background-image:radial-gradient(#2d3142 1.3px, transparent 1.3px) !important;
+    background-size:16px 16px !important;
+    border:2px solid #000000 !important;
+    box-shadow:inset 2px 2px 0 #0a0b10, inset -2px -2px 0 #2b2f40 !important;
+  }
+
+  /* Minecraft / Terraria inventory slot look for samples, telemetry rows, DAG nodes, confidence cells */
+  .sample-item{
+    background:#14161f !important;border:2px solid #000000 !important;border-radius:0 !important;
+    box-shadow:inset 1px 1px 0 #292d3d, inset -1px -1px 0 #0b0c11;
+    color:#c8cde0;margin-bottom:3px;
+  }
+  .sample-item:hover{background:#232738 !important;color:#ffffa0 !important}
+  .sample-item.active{
+    background:#2d3452 !important;color:#ffffa0 !important;
+    border-color:#000000 !important;
+    box-shadow:inset 2px 2px 0 #6675b0, inset -2px -2px 0 #191e30 !important;
+  }
+
+  .sweep-row,.decide-btn,.mcell,.crit-cell,.t-card{
+    background:#14161f !important;border:2px solid #000000 !important;border-radius:0 !important;
+    box-shadow:inset 1px 1px 0 #2c3042, inset -1px -1px 0 #0b0c11 !important;
+  }
+  .sweep-row.is-flag{
+    background:#2a1414 !important;border-color:#000000 !important;
+    box-shadow:inset 2px 2px 0 #b91c1c, inset -2px -2px 0 #450a0a !important;
+  }
+  .decide-btn:hover{
+    background:#232738 !important;
+    box-shadow:inset 2px 2px 0 #5b6796, inset -2px -2px 0 #141724 !important;
+  }
+  .decide-btn strong{color:#f3e7bc !important;text-shadow:1px 1px 0 #000}
+
+  .n8n-node{
+    background:#232635 !important;border:2px solid #000000 !important;border-radius:0 !important;
+    box-shadow:inset 2px 2px 0 #424863, inset -2px -2px 0 #12141c !important;
+  }
+  .n8n-node.passed{
+    box-shadow:inset 2px 2px 0 #34d399, inset -2px -2px 0 #113d2c !important;
+  }
+  .n8n-node.flagged{
+    background:#301515 !important;
+    box-shadow:inset 2px 2px 0 #ef4444, inset -2px -2px 0 #450a0a !important;
+  }
+  .sticky-note{
+    background:#f3e7bc !important;border:2px solid #000000 !important;border-radius:0 !important;
+    box-shadow:inset 2px 2px 0 #fbf3d3, inset -2px -2px 0 #cbb57b, 0 4px 0 rgba(0,0,0,0.5) !important;
+  }
+  .sticky-head{
+    background:#dfc988 !important;color:#17130f !important;border-bottom:2px dashed #241d15 !important;
+    font-weight:700;
+  }
+  .sticky-body{color:#17130f !important;font-weight:600}
+
+  /* Recessed Minecraft input boxes & parchment upload slot */
+  input[type=text],input[type=url],input[type=password],textarea,select{
+    background:#0f1016 !important;border:2px solid #000000 !important;border-radius:0 !important;
+    box-shadow:inset 2px 2px 0 #08090c, inset -1px -1px 0 #2e3245 !important;
+    color:#f3e7bc !important;
+  }
+  #uploadModeBox{
+    background:#181a24 !important;border:2px dashed #e5b94c !important;border-radius:0 !important;
+    box-shadow:inset 2px 2px 0 #0e1017, inset -2px -2px 0 #2c3042 !important;
+  }
+  .score-num,.kpi-value{color:#f3e7bc !important;text-shadow:2px 2px 0 #000000}
 </style>
 </head>
 <body>
@@ -1362,6 +1518,7 @@ INDEX_HTML = r"""<!doctype html>
       </details>
     </nav>
     <div class="top-right">
+      <button type="button" class="theme-toggle-btn" id="reopenScrollBtn" title="Open the Minecraft parchment scroll">📜 SCROLL</button>
       <a class="gh-link" href="https://github.com/codezxsWIN/skill_trust" target="_blank" rel="noopener">GitHub ↗</a>
       <span class="status-pill">STATIC · 0 EXEC</span>
       <button type="button" class="theme-toggle-btn" id="themeToggleBtn" title="Switch between Medieval Craft and Obsidian themes">⚔ MEDIEVAL</button>
@@ -3300,6 +3457,10 @@ if(scanPanel){
     document.getElementById("gateGhLink")?.classList.toggle("visible", open);
   };
   const dismiss = () => gate.classList.add("dismissed");
+  document.getElementById("reopenScrollBtn")?.addEventListener("click", () => {
+    gate.classList.remove("dismissed");
+    setOpen(false);
+  });
 
   // Skip gate if deep-linked to another tab (?tab=benchmarks etc.)
   const reqTab = new URLSearchParams(window.location.search).get("tab");
