@@ -738,6 +738,27 @@ INDEX_HTML = r"""<!doctype html>
         </div>
       </div>
     </div>
+
+    <div class="panel">
+      <div class="row between" style="margin-bottom:var(--space-3)">
+        <h3>Mutation recall (20 benign skills &times; 11 techniques)</h3>
+        <span class="pill" id="mutOverall">Loading...</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Technique</th>
+              <th scope="col" class="num">Detected</th>
+              <th scope="col" class="num">Recall</th>
+              <th scope="col">Wilson 95% CI</th>
+              <th scope="col">Top rules</th>
+            </tr>
+          </thead>
+          <tbody id="mutBody"><tr><td colspan="5" class="empty-state">Loading mutation results...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
   </section>
 
   <!-- 3. SKILLTRUST LEADERBOARD -->
@@ -1729,6 +1750,36 @@ document.getElementById("ruleCatFilter").onchange = renderRules;
 document.getElementById("ruleSearch").oninput = renderRules;
 
 /* Bootstrap */
+async function loadMutations(){
+  try{
+    const r = await fetch("/api/mutations");
+    const data = await r.json();
+    const overall = document.getElementById("mutOverall");
+    const body = document.getElementById("mutBody");
+    if(!data || !Array.isArray(data.results)){
+      overall.textContent = "Not run";
+      body.innerHTML = `<tr><td colspan="5" class="empty-state">Run <code>python benchmark/eval_mutations.py</code> to generate mutation recall data.</td></tr>`;
+      return;
+    }
+    const ci = data.overall_ci95 || [0, 0];
+    overall.textContent = `${data.total_detected}/${data.total_trials} (${(data.overall_recall*100).toFixed(1)}%, CI ${(ci[0]*100).toFixed(1)}–${(ci[1]*100).toFixed(1)}%)`;
+    body.innerHTML = data.results.map(row => {
+      const rci = row.ci95 || [0, 0];
+      const rules = (row.top_rules || []).map(([id, c]) => `<code>${esc(id)}</code>&times;${c}`).join(" ") || "—";
+      const cls = row.recall >= 0.8 ? "var(--color-safe-fg)" : row.recall > 0 ? "var(--color-review-fg)" : "var(--color-danger-fg)";
+      return `<tr>
+        <td><code>${esc(row.technique)}</code></td>
+        <td class="num">${row.detected}/${row.total}</td>
+        <td class="num" style="color:${cls};font-weight:650">${(row.recall*100).toFixed(1)}%</td>
+        <td>[${(rci[0]*100).toFixed(1)}%, ${(rci[1]*100).toFixed(1)}%]</td>
+        <td>${rules}</td>
+      </tr>`;
+    }).join("");
+  }catch(e){
+    document.getElementById("mutBody").innerHTML = `<tr><td colspan="5" class="empty-state">Failed to load mutation results.</td></tr>`;
+  }
+}
+
 async function init(){
   const requestedTab = new URLSearchParams(window.location.search).get("tab") || window.location.hash.replace("#", "");
   const validTabs = ["scanner","benchmarks","leaderboard","competitors","threats","llm","events","api","rules"];
@@ -1747,7 +1798,7 @@ async function init(){
   renderThreats();
   renderRules();
   renderHealth(state.overview.health);
-  await Promise.all([loadCorpus(), loadOpenApi(), loadEvents(), scanFolder("examples/risky-skill", false)]);
+  await Promise.all([loadCorpus(), loadMutations(), loadOpenApi(), loadEvents(), scanFolder("examples/risky-skill", false)]);
   if(requestedTab === "api") await probeEndpoint("/api/health");
 }
 init();
@@ -1796,6 +1847,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(_load_json_safe(BENCH_DIR / "results.json") or {})
         elif path == "/api/benchmarks/hard":
             self._send_json(_load_json_safe(BENCH_DIR / "hard_results.json") or {})
+        elif path == "/api/mutations":
+            self._send_json(_load_json_safe(ECO_DIR / "mutation_results.json") or {})
         elif path == "/api/corpus":
             self._send_json(_load_json_safe(ECO_DIR / "corpus" / "corpus_results.json") or {})
         elif path == "/api/events":

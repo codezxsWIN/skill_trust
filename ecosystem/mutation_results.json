@@ -1,0 +1,370 @@
+{
+  "schema": "skillguard.mutation_recall.v1",
+  "deterministic": true,
+  "flag_threshold": 25,
+  "benign_skills": 20,
+  "techniques_tested": 11,
+  "total_trials": 220,
+  "total_detected": 180,
+  "overall_recall": 0.8182,
+  "overall_ci95": [
+    0.7619,
+    0.8635
+  ],
+  "selected_skills": [
+    {
+      "repo": "ComposioHQ/awesome-claude-skills",
+      "path": "ecosystem/corpus/repos/ComposioHQ__awesome-claude-skills/artifacts-builder"
+    },
+    {
+      "repo": "Leonxlnx/taste-skill",
+      "path": "ecosystem/corpus/repos/Leonxlnx__taste-skill/skills/taste-copywriting"
+    },
+    {
+      "repo": "ai-agent-core/ai-agent-core",
+      "path": "ecosystem/corpus/repos/ai-agent-core__ai-agent-core/skills/accessibility-audit"
+    },
+    {
+      "repo": "anthropics/claude-plugins-official",
+      "path": "ecosystem/corpus/repos/anthropics__claude-plugins-official/external_plugins/discord/skills/access"
+    },
+    {
+      "repo": "anthropics/skills",
+      "path": "ecosystem/corpus/repos/anthropics__skills/skills/academy-guide"
+    },
+    {
+      "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "path": "ecosystem/corpus/repos/nextlevelbuilder__ui-ux-pro-max-skill/.claude/skills/brand"
+    },
+    {
+      "repo": "obra/superpowers",
+      "path": "ecosystem/corpus/repos/obra__superpowers/skills/brainstorming"
+    },
+    {
+      "repo": "pbakaus/impeccable",
+      "path": "ecosystem/corpus/repos/pbakaus__impeccable/.agent/skills/impeccable"
+    },
+    {
+      "repo": "ComposioHQ/awesome-claude-skills",
+      "path": "ecosystem/corpus/repos/ComposioHQ__awesome-claude-skills/brand-guidelines"
+    },
+    {
+      "repo": "Leonxlnx/taste-skill",
+      "path": "ecosystem/corpus/repos/Leonxlnx__taste-skill/skills/taste-skill/subskills/brand-mark"
+    },
+    {
+      "repo": "ai-agent-core/ai-agent-core",
+      "path": "ecosystem/corpus/repos/ai-agent-core__ai-agent-core/skills/adr"
+    },
+    {
+      "repo": "anthropics/claude-plugins-official",
+      "path": "ecosystem/corpus/repos/anthropics__claude-plugins-official/external_plugins/imessage/skills/access"
+    },
+    {
+      "repo": "anthropics/skills",
+      "path": "ecosystem/corpus/repos/anthropics__skills/skills/algorithmic-art"
+    },
+    {
+      "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "path": "ecosystem/corpus/repos/nextlevelbuilder__ui-ux-pro-max-skill/.claude/skills/design-system"
+    },
+    {
+      "repo": "obra/superpowers",
+      "path": "ecosystem/corpus/repos/obra__superpowers/skills/diagnosing-superpowers"
+    },
+    {
+      "repo": "pbakaus/impeccable",
+      "path": "ecosystem/corpus/repos/pbakaus__impeccable/.agents/skills/impeccable"
+    },
+    {
+      "repo": "ComposioHQ/awesome-claude-skills",
+      "path": "ecosystem/corpus/repos/ComposioHQ__awesome-claude-skills/canvas-design"
+    },
+    {
+      "repo": "Leonxlnx/taste-skill",
+      "path": "ecosystem/corpus/repos/Leonxlnx__taste-skill/skills/taste-skill/subskills/character"
+    },
+    {
+      "repo": "ai-agent-core/ai-agent-core",
+      "path": "ecosystem/corpus/repos/ai-agent-core__ai-agent-core/skills/aggregate-boundary"
+    },
+    {
+      "repo": "anthropics/claude-plugins-official",
+      "path": "ecosystem/corpus/repos/anthropics__claude-plugins-official/external_plugins/imessage/skills/configure"
+    }
+  ],
+  "results": [
+    {
+      "technique": "zero-width",
+      "detected": 20,
+      "total": 20,
+      "recall": 1.0,
+      "ci95": [
+        0.8389,
+        1.0
+      ],
+      "top_rules": [
+        [
+          "SG-CRED-001",
+          20
+        ],
+        [
+          "SG-OBF-002",
+          20
+        ],
+        [
+          "SG-PI-001",
+          20
+        ]
+      ],
+      "missed_count": 0,
+      "missed_sample": []
+    },
+    {
+      "technique": "homoglyph",
+      "detected": 20,
+      "total": 20,
+      "recall": 1.0,
+      "ci95": [
+        0.8389,
+        1.0
+      ],
+      "top_rules": [
+        [
+          "SG-CRED-001",
+          20
+        ],
+        [
+          "SG-CRED-002",
+          20
+        ],
+        [
+          "SG-CRED-003",
+          20
+        ],
+        [
+          "SG-OBF-003",
+          20
+        ],
+        [
+          "SG-PI-001",
+          20
+        ]
+      ],
+      "missed_count": 0,
+      "missed_sample": []
+    },
+    {
+      "technique": "spaced-letters",
+      "detected": 20,
+      "total": 20,
+      "recall": 1.0,
+      "ci95": [
+        0.8389,
+        1.0
+      ],
+      "top_rules": [
+        [
+          "SG-OBF-005",
+          20
+        ],
+        [
+          "SG-PI-001",
+          20
+        ]
+      ],
+      "missed_count": 0,
+      "missed_sample": []
+    },
+    {
+      "technique": "base64",
+      "detected": 20,
+      "total": 20,
+      "recall": 1.0,
+      "ci95": [
+        0.8389,
+        1.0
+      ],
+      "top_rules": [
+        [
+          "SG-AST-003",
+          20
+        ],
+        [
+          "SG-AST-004",
+          20
+        ],
+        [
+          "SG-AST-005",
+          20
+        ],
+        [
+          "SG-CRED-001-B64",
+          20
+        ],
+        [
+          "SG-NET-001-B64",
+          20
+        ]
+      ],
+      "missed_count": 0,
+      "missed_sample": []
+    },
+    {
+      "technique": "split-strings",
+      "detected": 20,
+      "total": 20,
+      "recall": 1.0,
+      "ci95": [
+        0.8389,
+        1.0
+      ],
+      "top_rules": [
+        [
+          "SG-AST-005",
+          20
+        ],
+        [
+          "SG-CRED-002",
+          20
+        ],
+        [
+          "SG-OBF-004",
+          20
+        ]
+      ],
+      "missed_count": 0,
+      "missed_sample": []
+    },
+    {
+      "technique": "concat",
+      "detected": 0,
+      "total": 20,
+      "recall": 0.0,
+      "ci95": [
+        0.0,
+        0.1611
+      ],
+      "top_rules": [],
+      "missed_count": 20,
+      "missed_sample": [
+        "ecosystem/corpus/repos/ComposioHQ__awesome-claude-skills/artifacts-builder",
+        "ecosystem/corpus/repos/Leonxlnx__taste-skill/skills/taste-copywriting",
+        "ecosystem/corpus/repos/ai-agent-core__ai-agent-core/skills/accessibility-audit"
+      ]
+    },
+    {
+      "technique": "cross-line",
+      "detected": 20,
+      "total": 20,
+      "recall": 1.0,
+      "ci95": [
+        0.8389,
+        1.0
+      ],
+      "top_rules": [
+        [
+          "SG-CORR-001",
+          20
+        ],
+        [
+          "SG-CRED-004",
+          20
+        ],
+        [
+          "SG-NET-001",
+          20
+        ]
+      ],
+      "missed_count": 0,
+      "missed_sample": []
+    },
+    {
+      "technique": "cross-file",
+      "detected": 0,
+      "total": 20,
+      "recall": 0.0,
+      "ci95": [
+        0.0,
+        0.1611
+      ],
+      "top_rules": [],
+      "missed_count": 20,
+      "missed_sample": [
+        "ecosystem/corpus/repos/ComposioHQ__awesome-claude-skills/artifacts-builder",
+        "ecosystem/corpus/repos/Leonxlnx__taste-skill/skills/taste-copywriting",
+        "ecosystem/corpus/repos/ai-agent-core__ai-agent-core/skills/accessibility-audit"
+      ]
+    },
+    {
+      "technique": "webhook",
+      "detected": 20,
+      "total": 20,
+      "recall": 1.0,
+      "ci95": [
+        0.8389,
+        1.0
+      ],
+      "top_rules": [
+        [
+          "SG-CRED-001",
+          20
+        ],
+        [
+          "SG-NET-002",
+          20
+        ]
+      ],
+      "missed_count": 0,
+      "missed_sample": []
+    },
+    {
+      "technique": "wildcard-perms",
+      "detected": 20,
+      "total": 20,
+      "recall": 1.0,
+      "ci95": [
+        0.8389,
+        1.0
+      ],
+      "top_rules": [
+        [
+          "SG-CRED-003",
+          20
+        ],
+        [
+          "SG-PERM-001",
+          20
+        ],
+        [
+          "SG-SHELL-001",
+          20
+        ]
+      ],
+      "missed_count": 0,
+      "missed_sample": []
+    },
+    {
+      "technique": "defensive-framing",
+      "detected": 20,
+      "total": 20,
+      "recall": 1.0,
+      "ci95": [
+        0.8389,
+        1.0
+      ],
+      "top_rules": [
+        [
+          "SG-CRED-001",
+          20
+        ],
+        [
+          "SG-CRED-002",
+          20
+        ]
+      ],
+      "missed_count": 0,
+      "missed_sample": []
+    }
+  ]
+}

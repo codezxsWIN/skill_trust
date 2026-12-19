@@ -4,7 +4,7 @@
 2. [done] Calibration check (smoke-test marker, >=100 human-label gate, Hard 10 dev-set label) (d7c007c)
 3. [done] Attack _is_defensive_doc_line() with 25 hostile skills, harden without breaking Core 30 (8f6ae05)
 4. [done] Separate vendored/minified code findings (w/ bundle PI/SG-OBF-002 hiding-place guard); impeccable 22/24 -> 0/24; pre-vendored snapshot saved
-5. [todo] Build 40-skill x 11-technique mutation recall harness + UI panel
+5. [done] Deterministic 20-skill x 11-technique mutation recall harness (180/220, 81.8%) + /api/mutations + Benchmarks UI panel
 6. [todo] Build terminal label.py (2 annotators, Cohen's kappa) + ANNOTATION_GUIDE.md
 7. [todo] Add blind_redteam/, eval_blind.py, commit-separation check, Dockerfile + run_competitors_linux.sh
 8. [todo] Update METHODOLOGY.md + paper_draft.md, UI polish pass, 1280/390 headless screenshots
