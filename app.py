@@ -410,7 +410,7 @@ def _chat_about_scan(question: str, scan_result: dict, model: str = "", groq_key
     # 0. Try Groq first if GROQ_API_KEY (session, env, or .env) is provided (blazing-fast small model)
     g_key = (groq_key or os.environ.get("GROQ_API_KEY", "") or dotenv.get("GROQ_API_KEY", "")).strip()
     if g_key:
-        g_model = model or os.environ.get("GROQ_MODEL", "") or dotenv.get("GROQ_MODEL", "") or "llama-3.1-8b-instant"
+        g_model = model or os.environ.get("GROQ_MODEL", "") or dotenv.get("GROQ_MODEL", "") or "openai/gpt-oss-20b"
         try:
             body = json.dumps({
                 "model": g_model,
