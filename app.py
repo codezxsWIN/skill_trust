@@ -528,11 +528,114 @@ INDEX_HTML = r"""<!doctype html>
     .two-col,.split-equal{grid-template-columns:1fr}
   }
   @media(prefers-reduced-motion:reduce){*{transition:none !important}}
+
+  /* === MOTION SYSTEM (Veyven easing + Shift5 + Igloo + Emotion + Heron + Hermes) === */
+  :root{
+    --ease-veyven:cubic-bezier(0.68,0.02,0.2,1);
+    --flag-orange:#ff3d00;
+  }
+  body{
+    background-image:
+      linear-gradient(rgba(255,255,255,0.024) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.024) 1px, transparent 1px);
+    background-size:44px 44px;
+  }
+  #motionCanvas{
+    position:fixed;inset:0;width:100vw;height:100vh;z-index:0;pointer-events:none;opacity:0.9;
+  }
+  .topbar-wrap,.app-shell{position:relative;z-index:10}
+
+  /* Shift5 orbital wireframe + Veyven 1px rule preloader */
+  #preloader{
+    position:fixed;inset:0;z-index:200;background:#0e0e10;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+    transition:opacity 520ms var(--ease-veyven),visibility 520ms var(--ease-veyven);
+  }
+  #preloader.done{opacity:0;visibility:hidden;pointer-events:none}
+  .pre-orbit{width:68px;height:68px;animation:orbitSpin 1.8s linear infinite}
+  @keyframes orbitSpin{to{transform:rotate(360deg)}}
+  .pre-rule{width:140px;height:1px;background:rgba(255,255,255,0.14);overflow:hidden}
+  .pre-rule-fill{
+    height:100%;width:100%;background:#fafafa;transform-origin:left center;
+    animation:leadSweep 780ms var(--ease-veyven) forwards;
+  }
+  @keyframes leadSweep{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+  .pre-label{
+    font-family:var(--font-mono);font-size:10.5px;letter-spacing:0.18em;text-transform:uppercase;
+    color:var(--muted);
+  }
+
+  /* Igloo + Heron 4-corner mono HUD */
+  .hud-corner{
+    position:fixed;z-index:20;pointer-events:none;
+    font-family:var(--font-mono);font-size:10.5px;letter-spacing:0.12em;text-transform:uppercase;
+    color:rgba(154,154,165,0.72);font-variant-numeric:tabular-nums;user-select:none;
+  }
+  .hud-bl{bottom:10px;left:16px}
+  .hud-br{bottom:10px;right:16px}
+
+  /* Shift5 live binary/telemetry matrix (01-06 lock to PASS/FLAG; orange ONLY on FLAG) */
+  .sweep-matrix{
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:12px;
+  }
+  .sweep-row{
+    background:#1b1b1f;border:1px solid var(--line);padding:7px 10px;
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    font-family:var(--font-mono);font-size:11px;
+    transition:border-color 280ms var(--ease-veyven),background-color 280ms var(--ease-veyven);
+  }
+  .sweep-row.is-flag{border-color:var(--flag-orange);background:rgba(255,61,0,0.08)}
+  .sweep-name{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sweep-val{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .sweep-val.pass{color:var(--muted)}
+  .sweep-val.flag{color:var(--flag-orange);font-weight:700}
+  .sweep-val.scan{color:#d4d4d8}
+  .dot-hollow{width:6px;height:6px;border:1px solid var(--muted);border-radius:50%;display:inline-block}
+  .dot-flag{width:6px;height:6px;background:var(--flag-orange);display:inline-block}
+
+  /* Orange strictly for FLAG/critical states */
+  .conf-cell.flag,.node-badge.hit{background:var(--flag-orange);border-color:var(--flag-orange)}
+  .n8n-node.flagged{border-color:var(--flag-orange)}
+  .verdict-badge.danger{border-color:var(--flag-orange);color:var(--flag-orange);background:rgba(255,61,0,0.12)}
+  .sev-flag{color:var(--flag-orange)}
+
+  /* Findings stagger reveal (Veyven easing) */
+  @keyframes rowStagger{
+    from{opacity:0;transform:translateY(6px)}
+    to{opacity:1;transform:none}
+  }
+  tr.stagger-in{
+    animation:rowStagger 320ms var(--ease-veyven) both;
+    animation-delay:calc(var(--i, 0) * 35ms);
+  }
+
+  @media(max-width:860px){
+    .sweep-matrix{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .hud-bl,.hud-br{display:none}
+  }
+  @media(prefers-reduced-motion:reduce){
+    #preloader{display:none !important}
+    .pre-orbit,.pre-rule-fill,tr.stagger-in{animation:none !important}
+  }
 </style>
 </head>
 <body>
 <a class="skip-link" href="#main-workspace">Skip to main workspace</a>
 <div id="liveAnnouncer" class="sr-only" aria-live="polite"></div>
+<div id="preloader" aria-hidden="true">
+  <svg class="pre-orbit" viewBox="0 0 68 68" fill="none">
+    <ellipse cx="34" cy="34" rx="28" ry="12" stroke="rgba(255,255,255,0.45)" stroke-width="1" transform="rotate(-24 34 34)"/>
+    <ellipse cx="34" cy="34" rx="28" ry="12" stroke="rgba(255,255,255,0.22)" stroke-width="1" transform="rotate(36 34 34)"/>
+    <line x1="34" y1="18" x2="34" y2="50" stroke="rgba(255,255,255,0.3)" stroke-width="1"/>
+    <line x1="18" y1="34" x2="50" y2="34" stroke="rgba(255,255,255,0.3)" stroke-width="1"/>
+    <circle cx="34" cy="34" r="2.2" fill="#fafafa"/>
+  </svg>
+  <div class="pre-rule"><div class="pre-rule-fill"></div></div>
+  <div class="pre-label">SKILLGUARD // STATIC ENGINE</div>
+</div>
+<canvas id="motionCanvas" aria-hidden="true"></canvas>
+<div class="hud-corner hud-bl">// SKILLGUARD STATIC · 0 EXEC</div>
+<div class="hud-corner hud-br" id="hudCoords">X:0000 Y:0000</div>
 
 <div class="topbar-wrap">
   <header class="topbar-pill">
@@ -640,6 +743,7 @@ INDEX_HTML = r"""<!doctype html>
             <span class="verdict-meta" id="resultMeta">examples/risky-skill</span>
             <span class="verdict-meta">CLICK ANY NODE TO INSPECT</span>
           </div>
+          <div class="sweep-matrix" id="sweepMatrix" aria-label="6-module telemetry sweep"></div>
           <div class="dag-stage" id="n8nDag"></div>
         </div>
 
@@ -1188,7 +1292,7 @@ function renderN8nDag(res, catTotals){
   let paths = "";
   for(const m of mods){
     const hit = (catTotals[m.key] || 0) > 0;
-    const col = hit ? "#e5484d" : "#22c55e";
+    const col = hit ? "#ff3d00" : "#22c55e";
     const mx = (trigOut.x + m.x) / 2;
     paths += `<path d="M ${trigOut.x} ${trigOut.y} C ${mx} ${trigOut.y}, ${mx} ${m.y + 34}, ${m.x} ${m.y + 34}" fill="none" stroke="${col}" stroke-width="1.8"/>`;
     const gx = (m.x + 68 + gateIn.x) / 2;
@@ -1196,7 +1300,7 @@ function renderN8nDag(res, catTotals){
   }
   for(const s of subs){
     const hit = (catTotals[s.key] || 0) > 0;
-    const col = hit ? "#e5484d" : "#525252";
+    const col = hit ? "#ff3d00" : "#525252";
     paths += `<path d="M ${s.x + 25} 118 C ${s.x + 25} 148, ${s.x + 25} 148, ${s.x + 25} ${s.y}" fill="none" stroke="${col}" stroke-width="1.6" stroke-dasharray="5 5"/>`;
   }
 
@@ -1258,7 +1362,26 @@ function renderScan(res, sarif){
   const isDanger = res.verdict === "DANGEROUS" || res.verdict === "RISKY";
 
   document.getElementById("resultMeta").textContent = relPathOnly(res.folder);
-  document.getElementById("scoreNum").textContent = String(score);
+  const scoreEl = document.getElementById("scoreNum");
+  const prevScore = Number(scoreEl.textContent) || 0;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const fillEl = document.getElementById("ringFill");
+  if(fillEl){
+    fillEl.style.width = `${score}%`;
+    fillEl.style.backgroundColor = isDanger ? "#ff3d00" : "#22c55e";
+  }
+  if(reducedMotion){
+    scoreEl.textContent = String(score);
+  }else{
+    const t0 = performance.now(), dur = 540;
+    const stepScore = (now) => {
+      const p = Math.min(1, (now - t0) / dur);
+      const eased = 1 - Math.pow(1 - p, 3);
+      scoreEl.textContent = String(Math.round(prevScore + (score - prevScore) * eased));
+      if(p < 1) requestAnimationFrame(stepScore);
+    };
+    requestAnimationFrame(stepScore);
+  }
 
   const vPill = document.getElementById("verdictPill");
   vPill.textContent = res.verdict;
@@ -1286,6 +1409,52 @@ function renderScan(res, sarif){
   }
 
   renderN8nDag(res, catTotals);
+
+  // Shift5 live binary telemetry sweep -> sequential lock 01-06 to PASS / FLAG
+  const SWEEP_MODS = [
+    ["01 PROMPT-INJ", "prompt-injection"],
+    ["02 CREDENTIALS", "credential-access"],
+    ["03 SHELL-EXEC", "shell-execution"],
+    ["04 NETWORK", "network"],
+    ["05 OBFUSCATION", "obfuscation"],
+    ["06 PERMISSIONS", "permissions"]
+  ];
+  const sweepEl = document.getElementById("sweepMatrix");
+  if(sweepEl){
+    const randBits = () => Array.from({length:8}, () => Math.random() > 0.5 ? "1" : "0").join("");
+    if(reducedMotion){
+      sweepEl.innerHTML = SWEEP_MODS.map(([lbl, key]) => {
+        const hit = (catTotals[key] || 0) > 0;
+        return `<div class="sweep-row ${hit ? 'is-flag' : ''}">
+          <span class="sweep-name">${lbl}</span>
+          <span class="sweep-val ${hit ? 'flag' : 'pass'}"><span class="${hit ? 'dot-flag' : 'dot-hollow'}"></span>${hit ? 'FLAG' : 'PASS'}</span>
+        </div>`;
+      }).join("");
+    }else{
+      sweepEl.innerHTML = SWEEP_MODS.map(([lbl], idx) => `
+        <div class="sweep-row" id="sw-${idx}">
+          <span class="sweep-name">${lbl}</span>
+          <span class="sweep-val scan" id="swv-${idx}">${randBits()}</span>
+        </div>`).join("");
+      SWEEP_MODS.forEach(([, key], idx) => {
+        const hit = (catTotals[key] || 0) > 0;
+        const iv = setInterval(() => {
+          const v = document.getElementById(`swv-${idx}`);
+          if(v) v.textContent = randBits();
+        }, 45);
+        setTimeout(() => {
+          clearInterval(iv);
+          const row = document.getElementById(`sw-${idx}`);
+          const v = document.getElementById(`swv-${idx}`);
+          if(row && hit) row.classList.add("is-flag");
+          if(v){
+            v.className = `sweep-val ${hit ? 'flag' : 'pass'}`;
+            v.innerHTML = `<span class="${hit ? 'dot-flag' : 'dot-hollow'}"></span>${hit ? 'FLAG' : 'PASS'}`;
+          }
+        }, 110 + idx * 85);
+      });
+    }
+  }
 
   document.getElementById("trustCriteriaGrid").innerHTML = `
     <div class="crit-cell"><span>Trust score</span><strong>${st.trust_score ?? 0} / 100</strong></div>
@@ -1317,7 +1486,7 @@ function renderScan(res, sarif){
   body.innerHTML = res.findings.map((f, idx) => {
     const sev = (Number(f.points) || 0) >= 25 ? "CRITICAL" : (Number(f.points) || 0) >= 15 ? "HIGH" : "MED";
     const sevCls = sev === "CRITICAL" ? "sev-flag" : "sev-med";
-    return `<tr class="ev-toggle" data-ev="ev-${idx}" tabindex="0">
+    return `<tr class="ev-toggle stagger-in" style="--i:${Math.min(idx, 12)}" data-ev="ev-${idx}" tabindex="0">
       <td class="loc-cell">${esc(f.file)}:${f.line}</td>
       <td class="rule-cell">${esc(f.rule_id || "")}</td>
       <td class="${sevCls}">${sev}</td>
@@ -1940,6 +2109,143 @@ document.querySelectorAll(".more-popover .tab-btn").forEach(btn => {
     if(d) d.open = false;
   });
 });
+
+(function initMotionSystem(){
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const pre = document.getElementById("preloader");
+  if(pre){
+    if(reduced) pre.classList.add("done");
+    else setTimeout(() => pre.classList.add("done"), 820);
+  }
+
+  const coordEl = document.getElementById("hudCoords");
+  const mouse = {x: -9999, y: -9999, nx: 0, ny: 0};
+  window.addEventListener("mousemove", e => {
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+    mouse.nx = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
+    mouse.ny = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
+    if(coordEl){
+      coordEl.textContent = `X:${String(Math.round(e.clientX)).padStart(4,"0")} Y:${String(Math.round(e.clientY)).padStart(4,"0")}`;
+    }
+  }, {passive: true});
+
+  const canvas = document.getElementById("motionCanvas");
+  if(!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let w = 0, h = 0;
+
+  function resize(){
+    w = window.innerWidth;
+    h = window.innerHeight;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  resize();
+  window.addEventListener("resize", resize);
+
+  // 3D constellation nodes (Igloo) + mouse-reactive particles (Emotion)
+  const N = 42;
+  const nodes = Array.from({length: N}, (_, i) => {
+    const phi = Math.acos(1 - 2 * (i + 0.5) / N);
+    const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+    const r = 210 + (i % 3) * 75;
+    return {
+      ox: r * Math.sin(phi) * Math.cos(theta),
+      oy: r * Math.sin(phi) * Math.sin(theta),
+      oz: r * Math.cos(phi),
+      px: 0, py: 0, vx: 0, vy: 0,
+      label: i % 6 === 0 ? String(i + 1).padStart(2, "0") : ""
+    };
+  });
+
+  function render(ts){
+    ctx.clearRect(0, 0, w, h);
+    const cx = w * 0.55;
+    const cy = h * 0.48;
+    const rotY = ts * 0.00018 + mouse.nx * 0.18;
+    const rotX = ts * 0.00011 + mouse.ny * 0.12;
+    const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+    const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+
+    // 1. Hermes Agent subtle wireframe sunburst rays behind main panel
+    ctx.save();
+    ctx.strokeStyle = "rgba(255,255,255,0.032)";
+    ctx.lineWidth = 1;
+    const rayCount = 24;
+    const maxR = Math.hypot(w, h) * 0.55;
+    for(let r = 0; r < rayCount; r++){
+      const a = (r / rayCount) * Math.PI * 2 + ts * 0.00004;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * 60, cy + Math.sin(a) * 60);
+      ctx.lineTo(cx + Math.cos(a) * maxR, cy + Math.sin(a) * maxR);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 2. Project 3D constellation + apply Emotion mouse spring repulsion
+    const proj = [];
+    for(const n of nodes){
+      const x1 = n.ox * cosY - n.oz * sinY;
+      const z1 = n.ox * sinY + n.oz * cosY;
+      const y2 = n.oy * cosX - z1 * sinX;
+      const z2 = n.oy * sinX + z1 * cosX;
+      const scale = 540 / (540 + z2);
+      const tx = cx + x1 * scale;
+      const ty = cy + y2 * scale;
+      if(n.px === 0 && n.py === 0){ n.px = tx; n.py = ty; }
+      const dx = n.px - mouse.x, dy = n.py - mouse.y;
+      const dist = Math.hypot(dx, dy);
+      if(dist < 130 && dist > 1){
+        const f = (130 - dist) / 130;
+        n.vx += (dx / dist) * f * 1.4;
+        n.vy += (dy / dist) * f * 1.4;
+      }
+      n.vx += (tx - n.px) * 0.05;
+      n.vy += (ty - n.py) * 0.05;
+      n.vx *= 0.84;
+      n.vy *= 0.84;
+      n.px += n.vx;
+      n.py += n.vy;
+      proj.push({x: n.px, y: n.py, z: z2, s: scale, label: n.label});
+    }
+
+    // Constellation links
+    ctx.lineWidth = 0.7;
+    for(let i = 0; i < N; i++){
+      for(let j = i + 1; j < N; j++){
+        const d = Math.hypot(proj[i].x - proj[j].x, proj[i].y - proj[j].y);
+        if(d < 135){
+          const alpha = (1 - d / 135) * 0.11;
+          ctx.strokeStyle = `rgba(255,255,255,${alpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.moveTo(proj[i].x, proj[i].y);
+          ctx.lineTo(proj[j].x, proj[j].y);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // Nodes + Igloo numbered IDs
+    ctx.font = '10px ui-monospace, Consolas, monospace';
+    for(const p of proj){
+      const alpha = Math.max(0.12, Math.min(0.45, p.s * 0.34));
+      ctx.fillStyle = `rgba(255,255,255,${alpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.label ? 2 : 1.3, 0, Math.PI * 2);
+      ctx.fill();
+      if(p.label){
+        ctx.fillStyle = "rgba(154,154,165,0.45)";
+        ctx.fillText(p.label, p.x + 6, p.y + 3);
+      }
+    }
+
+    if(!reduced) requestAnimationFrame(render);
+  }
+  requestAnimationFrame(render);
+})();
 
 init();
 </script>
