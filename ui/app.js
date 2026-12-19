@@ -151,7 +151,7 @@ function renderN8nDag(res, catTotals){
   const mods = [
     {key:"prompt-injection",  code:"01", name:"Prompt Inj"},
     {key:"credential-access", code:"02", name:"Credentials"},
-    {key:"shell-execution",   code:"03", name:"Shell & AST"},
+    {key:"unsafe-shell",      code:"03", name:"Shell & AST"},
     {key:"network",           code:"04", name:"Network"},
     {key:"obfuscation",       code:"05", name:"Obfuscation"},
     {key:"permissions",       code:"06", name:"Permissions"}
@@ -232,7 +232,7 @@ function renderScan(res, sarif){
     catTotals[f.category] = (catTotals[f.category] || 0) + (Number(f.points) || 0);
   }
 
-  const keys = ["prompt-injection","credential-access","shell-execution","network","obfuscation","permissions"];
+  const keys = ["prompt-injection","credential-access","unsafe-shell","network","obfuscation","permissions"];
   const passedCount = keys.filter(k => !(catTotals[k] > 0)).length;
   const prEl = document.getElementById("passRatio");
   if(prEl) prEl.textContent = `0${passedCount} / 06 PASS`;
@@ -247,7 +247,7 @@ function renderScan(res, sarif){
   const SWEEP_MODS = [
     ["01 PROMPT-INJ", "prompt-injection"],
     ["02 CREDENTIALS", "credential-access"],
-    ["03 SHELL-EXEC", "shell-execution"],
+    ["03 SHELL-EXEC", "unsafe-shell"],
     ["04 NETWORK", "network"],
     ["05 OBFUSCATION", "obfuscation"],
     ["06 PERMISSIONS", "permissions"]
@@ -911,7 +911,7 @@ async function init(){
     <div style="margin-bottom:14px">
       <div class="sample-group-title">${title}</div>
       <div class="sample-list">
-        ${items.map(p => `<button type="button" class="sample-item" data-path="${esc(p.path)}">${esc(p.label)}</button>`).join("")}
+        ${items.map(p => `<button type="button" class="sample-item" data-path="${esc(p.path)}" title="${esc(p.label)}">${esc(p.label)}</button>`).join("")}
       </div>
     </div>
   `).join("");

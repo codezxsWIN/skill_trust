@@ -8,8 +8,8 @@
 
   --text: #f4f4f6;
   --text-secondary: #c4c4cc;
-  --text-muted: #91919c;
-  --text-dim: #63636e;
+  --text-muted: #a0a0ab;
+  --text-dim: #82828f;
 
   --flag: #ff3d00;
   --flag-hover: #ff5722;
@@ -605,7 +605,7 @@ th {
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
 }
-th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; padding-right: 18px; }
 td {
   padding: 10px 12px 10px 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
