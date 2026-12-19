@@ -191,42 +191,45 @@ INDEX_HTML = r"""<!doctype html>
 <title>SkillGuard — Static Security &amp; Trust Workbench for AI Agent Skills</title>
 <style>
   :root{
-    --bg:#09090b;
-    --surface:#101013;
-    --surface-hover:#16161b;
-    --line:#23232a;
-    --line-strong:#34343e;
-    --text:#ececf0;
+    --bg:#161616;
+    --surface:#212121;
+    --surface-2:#262626;
+    --line:#303030;
+    --line-strong:#474747;
+    --text:#fafafa;
     --muted:#9a9aa5;
-    --accent:#ff3d00;
-    --accent-hover:#ff5722;
-    --radius:2px;
+    --pink:#ff91ac;
+    --pink-hover:#fb6e96;
+    --green:#22c55e;
+    --red:#e5484d;
+    --ts-black:#1e1e1e;
+    --ts-paper:#fefefe;
+    --ts-pink:#f386a1;
 
     --color-canvas:var(--bg);
     --color-surface:var(--surface);
-    --color-surface-elevated:var(--surface);
-    --color-surface-hover:var(--surface-hover);
+    --color-surface-elevated:var(--surface-2);
+    --color-surface-hover:#2d2d2d;
     --color-border:var(--line);
     --color-border-strong:var(--line-strong);
     --color-text:var(--text);
     --color-text-muted:var(--muted);
-    --color-code:#ececf0;
-    --color-accent:var(--accent);
-    --color-accent-hover:var(--accent-hover);
-    --color-accent-bright:var(--accent);
-    --color-focus:var(--accent);
-    --color-safe-fg:var(--text);
-    --color-safe-raw:#9a9aa5;
-    --color-review-fg:#e5b567;
-    --color-review-raw:#e5b567;
-    --color-risky-fg:#ff7a52;
-    --color-risky-raw:#ff7a52;
-    --color-danger-fg:var(--accent);
-    --color-danger-raw:var(--accent);
+    --color-code:#ffbcca;
+    --color-accent:var(--pink);
+    --color-accent-hover:var(--pink-hover);
+    --color-accent-bright:var(--pink);
+    --color-focus:var(--pink);
+    --color-safe-fg:var(--green);
+    --color-safe-raw:var(--green);
+    --color-review-fg:#f5a524;
+    --color-review-raw:#f5a524;
+    --color-risky-fg:#ff91ac;
+    --color-risky-raw:#ff91ac;
+    --color-danger-fg:var(--red);
+    --color-danger-raw:var(--red);
 
     --font-sans:"Inter","Segoe UI Variable Text",system-ui,-apple-system,sans-serif;
     --font-mono:"JetBrains Mono","Cascadia Mono",ui-monospace,Consolas,monospace;
-    --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;
   }
 
   *{box-sizing:border-box}
@@ -237,7 +240,7 @@ INDEX_HTML = r"""<!doctype html>
     color:var(--text);background:var(--bg);
     overflow-x:hidden;-webkit-font-smoothing:antialiased;
   }
-  ::selection{background:var(--accent);color:#fff}
+  ::selection{background:var(--pink);color:#161616}
   ::-webkit-scrollbar{width:7px;height:7px}
   ::-webkit-scrollbar-track{background:var(--bg)}
   ::-webkit-scrollbar-thumb{background:var(--line-strong)}
@@ -245,274 +248,282 @@ INDEX_HTML = r"""<!doctype html>
   .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .skip-link{position:absolute;left:-9999px;top:8px;z-index:100;background:#fff;color:#000;padding:6px 12px;text-decoration:none}
   .skip-link:focus{left:8px}
-  :focus-visible{outline:1px solid var(--accent);outline-offset:2px}
+  :focus-visible{outline:1.5px solid var(--pink);outline-offset:2px}
 
-  /* Top text-tab nav bar */
-  .topbar{
-    position:sticky;top:0;z-index:40;background:var(--bg);
-    border-bottom:1px solid var(--line);
+  /* n8n Floating Pill Header */
+  .topbar-wrap{
+    position:sticky;top:0;z-index:40;padding:10px 20px;
+    background:rgba(22,22,22,0.88);backdrop-filter:blur(10px);
   }
-  .topbar-inner{
-    max-width:1360px;margin:0 auto;height:44px;padding:0 20px;
-    display:flex;align-items:center;justify-content:space-between;gap:20px;
+  .topbar-pill{
+    max-width:1380px;margin:0 auto;height:46px;padding:4px 6px 4px 16px;
+    background:#212121;border:1px solid var(--line);border-radius:9999px;
+    display:flex;align-items:center;justify-content:space-between;gap:16px;
   }
-  .brand-row{display:flex;align-items:center;gap:10px;white-space:nowrap}
-  .brand-name{
-    margin:0;font-family:var(--font-mono);font-size:12px;font-weight:700;
-    letter-spacing:0.12em;text-transform:uppercase;color:var(--text);
-  }
-  .brand-ver{font-family:var(--font-mono);font-size:12px;color:var(--muted)}
-  .nav-tabs{display:flex;align-items:center;gap:20px;height:100%}
+  .brand-row{display:flex;align-items:center;gap:9px;white-space:nowrap}
+  .brand-nodes{display:inline-flex;align-items:center;gap:3px}
+  .brand-nodes i{display:inline-block;width:7px;height:7px;border-radius:50%;border:1.5px solid var(--pink)}
+  .brand-nodes i:nth-child(2){background:var(--pink)}
+  .brand-name{margin:0;font-size:14px;font-weight:700;letter-spacing:-0.02em;color:var(--text)}
+  .brand-ver{font-family:var(--font-mono);font-size:11px;color:var(--muted)}
+
+  .nav-tabs{display:flex;align-items:center;gap:4px}
   .tab-btn{
-    appearance:none;background:none;border:0;height:100%;padding:0 2px;margin:0;cursor:pointer;
-    font-family:var(--font-sans);font-size:13px;font-weight:500;color:var(--muted);
+    appearance:none;background:transparent;border:0;border-radius:9999px;
+    padding:7px 14px;cursor:pointer;font-family:var(--font-mono);font-size:11.5px;
+    letter-spacing:0.06em;text-transform:uppercase;color:var(--muted);
     display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
-    border-bottom:2px solid transparent;transition:color 140ms ease,border-color 140ms ease;
+    transition:all 150ms ease;
   }
-  .tab-btn:hover{color:var(--text)}
-  .tab-btn[aria-selected="true"]{color:var(--text);border-bottom-color:var(--text)}
-  .tab-count{font-family:var(--font-mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-  .status-badge{font-family:var(--font-mono);font-size:12px;color:var(--muted);white-space:nowrap}
+  .tab-btn:hover{color:var(--text);background:rgba(255,255,255,0.06)}
+  .tab-btn[aria-selected="true"]{background:var(--pink);color:#161616;font-weight:700}
+  .tab-btn[aria-selected="true"] .tab-count{color:#161616}
+  .tab-count{font-family:var(--font-mono);font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums}
 
-  .more-menu{position:relative;height:100%;display:flex;align-items:center}
+  .more-menu{position:relative}
   .more-menu > summary{
-    list-style:none;cursor:pointer;user-select:none;font-size:13px;font-weight:500;
-    color:var(--muted);padding:4px 0;white-space:nowrap;
+    list-style:none;cursor:pointer;user-select:none;border-radius:9999px;
+    padding:7px 12px;font-family:var(--font-mono);font-size:11.5px;letter-spacing:0.06em;
+    text-transform:uppercase;color:var(--muted);white-space:nowrap;
   }
   .more-menu > summary::-webkit-details-marker{display:none}
-  .more-menu > summary:hover{color:var(--text)}
+  .more-menu > summary:hover{color:var(--text);background:rgba(255,255,255,0.06)}
   .more-popover{
-    position:absolute;right:0;top:100%;z-index:60;min-width:190px;
-    background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius);
-    padding:4px;display:flex;flex-direction:column;
+    position:absolute;right:0;top:calc(100% + 8px);z-index:60;min-width:196px;
+    background:#212121;border:1px solid var(--line-strong);border-radius:10px;
+    padding:5px;display:flex;flex-direction:column;gap:2px;box-shadow:0 18px 44px rgba(0,0,0,0.75);
   }
-  .more-popover .tab-btn{
-    width:100%;height:auto;justify-content:space-between;padding:8px 10px;border-bottom:0;
-  }
-  .more-popover .tab-btn:hover{background:var(--surface-hover)}
-  .more-popover .tab-btn[aria-selected="true"]{background:var(--surface-hover);color:var(--text)}
+  .more-popover .tab-btn{width:100%;justify-content:space-between;border-radius:6px;padding:8px 10px}
 
-  main{max-width:1360px;margin:0 auto;padding:16px 20px 40px}
+  .top-right{display:flex;align-items:center;gap:10px}
+  .status-pill{
+    font-family:var(--font-mono);font-size:11px;color:var(--muted);white-space:nowrap;
+  }
+  .pink-cta{
+    appearance:none;background:var(--pink);color:#161616;border:0;border-radius:9999px;
+    padding:7px 16px;cursor:pointer;font-family:var(--font-mono);font-size:11.5px;font-weight:700;
+    letter-spacing:0.06em;text-transform:uppercase;white-space:nowrap;
+    transition:background-color 140ms ease;
+  }
+  .pink-cta:hover{background:var(--pink-hover)}
+
+  main{max-width:1380px;margin:0 auto;padding:8px 20px 44px}
   .stack{display:grid;gap:16px}
   .stack > *{min-width:0}
 
-  /* Compact workbench header + command strip */
-  .wb-header{
-    display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
-    padding-bottom:12px;border-bottom:1px solid var(--line);
+  /* Main Split Workbench (Left typesafe.ai rail + Right n8n canvas & inspector) */
+  .wb-grid{
+    display:grid;grid-template-columns:280px minmax(0,1fr);gap:14px;align-items:start;
   }
-  .wb-title{margin:0;font-size:16px;font-weight:600;letter-spacing:-0.015em;color:var(--text)}
-  .wb-cmd{
-    display:flex;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid var(--line);
-  }
-  .mode-seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;flex-shrink:0}
-  .mode-seg button{
-    appearance:none;background:var(--surface);border:0;padding:7px 12px;cursor:pointer;
-    font-family:var(--font-mono);font-size:12px;color:var(--muted);
-  }
-  .mode-seg button + button{border-left:1px solid var(--line)}
-  .mode-seg button.active{background:var(--surface-hover);color:var(--text);font-weight:600}
-  .wb-input{
-    flex:1;min-width:0;height:34px;background:var(--surface);border:1px solid var(--line);
-    border-radius:var(--radius);padding:0 10px;color:var(--text);
-    font-family:var(--font-mono);font-size:12.5px;
-  }
-  .wb-input:focus{border-color:var(--line-strong);outline:none}
-  .scan-btn{
-    appearance:none;height:34px;padding:0 16px;background:var(--accent);color:#fff;
-    border:1px solid var(--accent);border-radius:var(--radius);cursor:pointer;
-    font-family:var(--font-mono);font-size:12px;font-weight:600;letter-spacing:0.06em;
-    text-transform:uppercase;white-space:nowrap;
-  }
-  .scan-btn:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
-  .scan-btn:disabled{opacity:0.55;cursor:wait}
 
-  /* Two-pane workbench grid */
-  .workbench{
-    display:grid;grid-template-columns:236px minmax(0,1fr);
-    border-bottom:1px solid var(--line);min-height:calc(100svh - 170px);
+  /* typesafe.ai Retro OS Window (0px radius, solid #1e1e1e title bar, 1px border) */
+  .ts-win{
+    background:var(--surface);border:1px solid var(--line-strong);border-radius:0;
   }
-  .wb-left{
-    border-right:1px solid var(--line);padding:14px 14px 14px 0;
-    display:flex;flex-direction:column;gap:14px;min-width:0;
+  .ts-titlebar{
+    background:#0f0f0f;border-bottom:1px solid var(--line);
+    padding:6px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;
+    font-family:var(--font-mono);font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#fafafa;
   }
+  .ts-body{padding:12px}
+
+  /* typesafe.ai Jev.Confidence cell matrix */
+  .conf-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:8px}
+  .conf-cell{height:14px;border:1px solid var(--line-strong);background:#2a2a2a}
+  .conf-cell.pass{background:var(--green);border-color:var(--green)}
+  .conf-cell.flag{background:var(--red);border-color:var(--red)}
+
   .sample-group-title{
-    font-family:var(--font-mono);font-size:12px;font-weight:600;letter-spacing:0.08em;
-    text-transform:uppercase;color:var(--muted);margin:0 0 6px 8px;
+    font-family:var(--font-mono);font-size:11px;font-weight:600;letter-spacing:0.08em;
+    text-transform:uppercase;color:var(--muted);margin:10px 0 6px;
   }
-  .sample-list{display:flex;flex-direction:column;gap:2px}
+  .sample-group-title:first-child{margin-top:0}
+  .sample-list{display:flex;flex-direction:column;gap:4px}
   .sample-item{
-    appearance:none;width:100%;text-align:left;background:transparent;border:0;
-    border-left:2px solid transparent;border-radius:0;padding:6px 8px;cursor:pointer;
-    font-family:var(--font-mono);font-size:12px;color:var(--muted);
-    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    appearance:none;width:100%;text-align:left;background:#1a1a1a;border:1px solid var(--line);
+    border-radius:9999px;padding:5px 11px;cursor:pointer;
+    font-family:var(--font-mono);font-size:11.5px;color:var(--muted);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:all 140ms ease;
   }
-  .sample-item:hover{background:var(--surface);color:var(--text)}
-  .sample-item.active{background:var(--surface);color:var(--text);border-left-color:var(--accent)}
+  .sample-item:hover{color:#fff;border-color:var(--line-strong)}
+  .sample-item.active{background:var(--pink);color:#161616;border-color:var(--pink);font-weight:700}
 
-  .wb-right{padding:16px 0 20px 20px;min-width:0;display:flex;flex-direction:column;gap:16px}
-
-  /* Verdict strip — big tabular number + 2px bar, zero glow */
-  .verdict-row{
-    display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;
+  /* Command bar inside right pane */
+  .cmd-strip{
+    display:flex;align-items:center;gap:8px;margin-bottom:12px;
   }
-  .verdict-main{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+  .mode-seg{display:inline-flex;background:#212121;border:1px solid var(--line);border-radius:9999px;padding:2px}
+  .mode-seg button{
+    appearance:none;background:transparent;border:0;border-radius:9999px;padding:5px 12px;cursor:pointer;
+    font-family:var(--font-mono);font-size:11.5px;color:var(--muted);
+  }
+  .mode-seg button.active{background:var(--pink);color:#161616;font-weight:700}
+  .wb-input{
+    flex:1;min-width:0;height:36px;background:#212121;border:1px solid var(--line);
+    border-radius:9999px;padding:0 14px;color:var(--text);font-family:var(--font-mono);font-size:12.5px;
+  }
+  .wb-input:focus{border-color:var(--pink);outline:none}
+
+  /* n8n Dotted Workflow Canvas (exact 18x18 r=1.5 dot grid) */
+  .n8n-canvas{
+    position:relative;border:1px solid var(--line);border-radius:12px;
+    background-color:#161616;
+    background-image:radial-gradient(#303030 1.4px, transparent 1.4px);
+    background-size:18px 18px;
+    padding:16px;overflow-x:auto;
+  }
+  .n8n-head{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+    margin-bottom:12px;
+  }
+  .n8n-verdict-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
   .score-num{
-    font-family:var(--font-mono);font-size:44px;font-weight:700;line-height:1;
-    letter-spacing:-0.03em;color:var(--text);font-variant-numeric:tabular-nums;
+    font-family:var(--font-mono);font-size:32px;font-weight:700;line-height:1;
+    color:var(--text);font-variant-numeric:tabular-nums;
   }
-  .verdict-label{
-    font-family:var(--font-mono);font-size:14px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;
+  .verdict-badge{
+    font-family:var(--font-mono);font-size:11.5px;font-weight:700;letter-spacing:0.08em;
+    padding:3px 10px;border-radius:9999px;border:1px solid var(--line-strong);
   }
-  .verdict-meta{font-family:var(--font-mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-  .bar-track{width:100%;height:2px;background:var(--line);overflow:hidden}
-  .bar-fill{height:100%;width:0%;background:var(--text);transition:width 260ms ease}
+  .verdict-badge.danger{background:rgba(229,72,77,0.16);color:#ff7a7e;border-color:var(--red)}
+  .verdict-badge.safe{background:rgba(34,197,94,0.14);color:var(--green);border-color:var(--green)}
+  .verdict-meta{font-family:var(--font-mono);font-size:11.5px;color:var(--muted)}
 
-  /* Pack graph inside right pane */
-  .pack-graph-wrap{
-    border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);
-    padding:10px 12px;
+  /* SVG + HTML n8n Workflow DAG */
+  .dag-stage{position:relative;min-width:740px;height:260px}
+  .dag-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .n8n-node{
+    position:absolute;background:#262626;border:1.5px solid #474747;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    cursor:pointer;transition:transform 140ms ease,border-color 150ms ease;
+    user-select:none;
   }
-  .pack-graph-head{
-    display:flex;align-items:center;justify-content:space-between;
-    font-family:var(--font-mono);font-size:12px;color:var(--muted);margin-bottom:6px;
+  .n8n-node:hover{transform:translateY(-2px);border-color:var(--pink)}
+  .n8n-node.passed{border-color:var(--green)}
+  .n8n-node.flagged{border-color:var(--red)}
+  .n8n-node.trigger{width:68px;height:68px;border-radius:28px 10px 10px 28px}
+  .n8n-node.action{width:68px;height:68px;border-radius:12px}
+  .n8n-node.gate{width:152px;height:62px;border-radius:12px;flex-direction:row;gap:8px;padding:0 12px}
+  .n8n-node.sub{width:50px;height:50px;border-radius:9999px}
+  .node-icon{font-family:var(--font-mono);font-size:15px;font-weight:700;color:#fafafa}
+  .node-badge{
+    position:absolute;right:-6px;bottom:-6px;width:18px;height:18px;border-radius:50%;
+    display:grid;place-items:center;font-family:var(--font-mono);font-size:10px;font-weight:700;
   }
-  #packGraph{display:block;width:100%;height:112px}
+  .node-badge.ok{background:var(--green);color:#0b1f12}
+  .node-badge.hit{background:var(--red);color:#fff}
+  .node-label{
+    position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);
+    white-space:nowrap;text-align:center;font-size:11px;font-weight:500;color:#fafafa;
+  }
+  .node-sub{display:block;font-family:var(--font-mono);font-size:10px;color:var(--muted)}
 
-  /* 6-row telemetry list (01 to 06, PASS hollow dot / FLAG accent) */
-  .telemetry-list{
-    border-top:1px solid var(--line);border-bottom:1px solid var(--line);
-    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  /* n8n Canvas Sticky Note */
+  .sticky-note{
+    position:absolute;right:12px;top:8px;width:230px;
+    background:#262626;border:1px solid #3d3d3d;border-radius:8px;overflow:hidden;
   }
-  .tel-row{
-    display:flex;align-items:center;justify-content:space-between;gap:12px;
-    padding:7px 12px 7px 0;border-bottom:1px solid rgba(35,35,42,0.55);
-    font-family:var(--font-mono);font-size:12px;
+  .sticky-head{
+    background:#303030;padding:5px 10px;font-family:var(--font-mono);font-size:10px;
+    letter-spacing:0.08em;text-transform:uppercase;color:#d4d4d8;
   }
-  .tel-row:nth-child(odd){padding-right:20px}
-  .tel-row:nth-child(even){padding-left:20px;border-left:1px solid var(--line)}
-  .tel-row:nth-last-child(-n+2){border-bottom:0}
-  .tel-name{color:var(--text)}
-  .tel-state{display:inline-flex;align-items:center;gap:6px;font-weight:600;white-space:nowrap}
-  .tel-state.pass{color:var(--muted);font-weight:400}
-  .tel-state.flag{color:var(--accent)}
-  .dot-hollow{width:7px;height:7px;border:1px solid var(--muted);border-radius:50%;display:inline-block}
-  .dot-solid{width:7px;height:7px;background:var(--accent);border-radius:1px;display:inline-block}
+  .sticky-body{padding:8px 10px;font-size:11.5px;color:#d4d4d8;line-height:1.4}
 
-  /* Findings table with expandable evidence */
+  /* Findings table inside typesafe.ai retro window */
   .table-wrap{width:100%;overflow-x:auto}
   table{width:100%;border-collapse:collapse;font-size:12.5px}
   th{
-    text-align:left;padding:8px 12px 8px 0;font-family:var(--font-mono);font-size:12px;
-    font-weight:500;color:var(--muted);border-bottom:1px solid var(--line);white-space:nowrap;
+    text-align:left;padding:8px 10px 8px 0;font-family:var(--font-mono);font-size:11px;
+    text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line);white-space:nowrap;
   }
   th.num,td.num{text-align:right;font-variant-numeric:tabular-nums}
-  td{
-    padding:8px 12px 8px 0;border-bottom:1px solid rgba(35,35,42,0.65);
-    vertical-align:top;color:var(--text);
-  }
+  td{padding:8px 10px 8px 0;border-bottom:1px solid rgba(48,48,48,0.7);vertical-align:top;color:var(--text)}
   td.rule-cell,td.loc-cell,.ci-cell{white-space:nowrap;font-family:var(--font-mono);font-size:12px}
-  .sev-flag{font-family:var(--font-mono);font-size:12px;color:var(--accent);font-weight:600;white-space:nowrap}
-  .sev-med{font-family:var(--font-mono);font-size:12px;color:var(--muted);white-space:nowrap}
-  .ev-toggle{
-    cursor:pointer;color:var(--text);
-  }
-  .ev-toggle:hover{background:var(--surface)}
-  .ev-detail td{
-    padding:8px 12px;background:var(--surface);font-family:var(--font-mono);font-size:12px;
-    color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;
-  }
-  .empty-state{padding:18px 0 !important;color:var(--muted)}
+  .sev-flag{font-family:var(--font-mono);font-size:11.5px;color:var(--red);font-weight:700;white-space:nowrap}
+  .sev-med{font-family:var(--font-mono);font-size:11.5px;color:var(--muted);white-space:nowrap}
+  .ev-toggle{cursor:pointer}
+  .ev-toggle:hover{background:#262626}
+  .ev-detail td{padding:8px 10px;background:#161616;font-family:var(--font-mono);font-size:12px;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
+  .empty-state{padding:16px 0 !important;color:var(--muted)}
 
   .actions-menu{position:relative}
   .actions-menu > summary{
-    list-style:none;cursor:pointer;user-select:none;font-family:var(--font-mono);font-size:12px;
-    color:var(--muted);padding:4px 8px;border:1px solid var(--line);border-radius:var(--radius);
+    list-style:none;cursor:pointer;font-family:var(--font-mono);font-size:11px;
+    color:var(--muted);padding:4px 10px;border:1px solid var(--line);border-radius:9999px;
   }
   .actions-menu > summary::-webkit-details-marker{display:none}
-  .actions-menu > summary:hover{color:var(--text);border-color:var(--line-strong)}
+  .actions-menu > summary:hover{color:#fff;border-color:var(--pink)}
   .actions-popover{
-    position:absolute;right:0;top:calc(100% + 4px);z-index:40;min-width:168px;
-    background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius);
-    padding:4px;display:flex;flex-direction:column;
+    position:absolute;right:0;top:calc(100% + 6px);z-index:40;min-width:168px;
+    background:#212121;border:1px solid var(--line-strong);border-radius:8px;padding:4px;
+    display:flex;flex-direction:column;box-shadow:0 16px 40px rgba(0,0,0,0.8);
   }
   .actions-popover .btn{
     width:100%;justify-content:flex-start;background:transparent;border:0;color:var(--text);
-    font-family:var(--font-mono);font-size:12px;padding:7px 8px;border-radius:var(--radius);min-height:0;
+    font-family:var(--font-mono);font-size:11.5px;padding:7px 8px;border-radius:5px;min-height:0;
   }
-  .actions-popover .btn:hover{background:var(--surface-hover)}
+  .actions-popover .btn:hover{background:#303030}
 
-  .disclosure > summary{
-    list-style:none;cursor:pointer;font-family:var(--font-mono);font-size:12px;
-    color:var(--muted);padding:4px 0;user-select:none;
-  }
-  .disclosure > summary::-webkit-details-marker{display:none}
-  .disclosure > summary:hover{color:var(--text)}
-
-  /* Secondary tabs — consistent 2px technical panels */
-  .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;min-width:0}
+  /* Secondary tabs */
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:18px;min-width:0}
   .panel h2{margin:0;font-size:15px;font-weight:600;color:var(--text)}
-  .panel h3{margin:0;font-family:var(--font-mono);font-size:12px;font-weight:600;text-transform:uppercase;color:var(--muted)}
+  .panel h3{margin:0;font-family:var(--font-mono);font-size:11.5px;text-transform:uppercase;color:var(--muted)}
   .muted{color:var(--muted)}
   .num{font-variant-numeric:tabular-nums}
   .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   .between{justify-content:space-between}
   .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-  .kpi-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px;min-width:0}
-  .kpi-title{font-family:var(--font-mono);font-size:12px;color:var(--muted)}
+  .kpi-card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px;min-width:0}
+  .kpi-title{font-family:var(--font-mono);font-size:11px;color:var(--muted)}
   .kpi-value{font-family:var(--font-mono);font-size:24px;font-weight:700;color:var(--text);margin:4px 0;font-variant-numeric:tabular-nums}
   .kpi-note{font-size:12px;color:var(--muted)}
   .two-col,.split-equal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
-  .seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
-  .seg button{appearance:none;background:var(--surface);border:0;padding:6px 12px;cursor:pointer;font-family:var(--font-mono);font-size:12px;color:var(--muted)}
-  .seg button.active{background:var(--surface-hover);color:var(--text);font-weight:600}
+  .seg{display:inline-flex;background:#161616;border:1px solid var(--line);border-radius:9999px;padding:2px}
+  .seg button{appearance:none;background:transparent;border:0;border-radius:9999px;padding:5px 12px;cursor:pointer;font-family:var(--font-mono);font-size:11.5px;color:var(--muted)}
+  .seg button.active{background:var(--pink);color:#161616;font-weight:700}
   .field{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
-  label{font-family:var(--font-mono);font-size:12px;color:var(--muted)}
+  label{font-family:var(--font-mono);font-size:11px;color:var(--muted)}
   input[type=text],input[type=password],input[type=url],textarea,select{
-    width:100%;min-height:34px;background:var(--surface);border:1px solid var(--line);
-    color:var(--text);border-radius:var(--radius);padding:6px 10px;font-family:var(--font-mono);font-size:12.5px;
+    width:100%;min-height:36px;background:#161616;border:1px solid var(--line);
+    color:var(--text);border-radius:6px;padding:6px 10px;font-family:var(--font-mono);font-size:12.5px;
   }
-  textarea{min-height:110px;resize:vertical;line-height:1.45}
+  textarea{min-height:110px;resize:vertical}
   .btn{
-    appearance:none;cursor:pointer;min-height:34px;padding:6px 14px;border-radius:var(--radius);
-    background:var(--accent);border:1px solid var(--accent);color:#fff;
-    font-family:var(--font-mono);font-size:12px;font-weight:600;
+    appearance:none;cursor:pointer;min-height:34px;padding:6px 14px;border-radius:9999px;
+    background:var(--pink);border:0;color:#161616;font-family:var(--font-mono);font-size:11.5px;font-weight:700;
     display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;
   }
-  .btn:hover{background:var(--accent-hover)}
-  .btn.secondary{background:var(--surface);border:1px solid var(--line);color:var(--text)}
-  .btn.secondary:hover{border-color:var(--line-strong)}
-  .btn.sm{min-height:28px;padding:4px 10px;font-size:12px}
+  .btn:hover{background:var(--pink-hover)}
+  .btn.secondary{background:#262626;border:1px solid var(--line);color:var(--text)}
+  .btn.secondary:hover{border-color:var(--pink)}
+  .btn.sm{min-height:28px;padding:4px 10px;font-size:11px}
   .btn:disabled{opacity:0.5;cursor:wait}
-  .notice{padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--muted);font-size:12.5px}
-  .notice.error{border-color:var(--accent);color:var(--accent)}
-  .pill{display:inline-flex;align-items:center;padding:1px 6px;border-radius:var(--radius);font-family:var(--font-mono);font-size:12px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
-  .pill.DANGEROUS,.pill.grade-d{color:var(--accent);border-color:var(--accent)}
-  .criteria-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px;margin-top:8px}
-  .crit-cell{background:var(--bg);border:1px solid var(--line);border-radius:var(--radius);padding:8px 10px}
-  .crit-cell span{display:block;font-family:var(--font-mono);font-size:12px;color:var(--muted)}
-  .crit-cell strong{display:block;margin-top:2px;font-family:var(--font-mono);font-size:13px;color:var(--text)}
-  .checks-row{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:10px}
-  .check-item{font-family:var(--font-mono);font-size:12px;color:var(--muted)}
-  .check-item.fail{color:var(--accent)}
+  .notice{padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:#212121;color:var(--muted);font-size:12.5px}
+  .notice.error{border-color:var(--red);color:#ff8a8e}
+  .pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:9999px;font-family:var(--font-mono);font-size:11px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+  .pill.DANGEROUS,.pill.grade-d{color:var(--red);border-color:var(--red)}
+  .pill.SAFE,.pill.grade-a{color:var(--green);border-color:var(--green)}
+  .criteria-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:8px}
+  .crit-cell{background:#161616;border:1px solid var(--line);padding:8px}
+  .crit-cell span{display:block;font-family:var(--font-mono);font-size:10.5px;color:var(--muted)}
+  .crit-cell strong{display:block;margin-top:2px;font-family:var(--font-mono);font-size:12.5px;color:var(--text)}
+  .checks-row{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:10px}
+  .check-item{font-family:var(--font-mono);font-size:11px;color:var(--muted)}
+  .check-item.ok{color:var(--green)}
+  .check-item.fail{color:var(--red)}
   .rule-chips{display:flex;flex-wrap:wrap;gap:6px}
-  .rule-chip{font-family:var(--font-mono);font-size:12px;padding:1px 6px;border:1px solid var(--line);border-radius:var(--radius);color:var(--muted);white-space:nowrap}
+  .rule-chip{font-family:var(--font-mono);font-size:11px;padding:1px 6px;border:1px solid var(--line);border-radius:4px;color:var(--muted);white-space:nowrap}
   .matrix{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-  .mcell{background:var(--bg);border:1px solid var(--line);border-radius:var(--radius);padding:12px}
+  .mcell{background:#161616;border:1px solid var(--line);border-radius:8px;padding:12px}
   .mcell b{display:block;font-family:var(--font-mono);font-size:22px;font-variant-numeric:tabular-nums}
-  .mcell span{display:block;margin-top:4px;font-family:var(--font-mono);font-size:12px;color:var(--muted)}
+  .mcell span{display:block;margin-top:4px;font-family:var(--font-mono);font-size:11px;color:var(--muted)}
   .timeline{display:grid;gap:10px}
-  .t-card{background:var(--bg);border:1px solid var(--line);border-radius:var(--radius);padding:12px;display:grid;gap:4px}
-  pre{background:var(--bg);border:1px solid var(--line);border-radius:var(--radius);padding:12px;overflow:auto;font-family:var(--font-mono);font-size:12px;color:var(--text);max-height:360px}
+  .t-card{background:#161616;border:1px solid var(--line);border-radius:8px;padding:12px;display:grid;gap:4px}
+  pre{background:#161616;border:1px solid var(--line);border-radius:6px;padding:12px;overflow:auto;font-family:var(--font-mono);font-size:12px;color:var(--text);max-height:360px}
 
-  @media(max-width:860px){
-    .workbench{grid-template-columns:1fr}
-    .wb-left{border-right:0;border-bottom:1px solid var(--line);padding:12px 0}
-    .wb-right{padding:14px 0}
-    .telemetry-list{grid-template-columns:1fr}
-    .tel-row:nth-child(even){padding-left:0;border-left:0}
-    .tel-row:nth-last-child(2){border-bottom:1px solid rgba(35,35,42,0.55)}
-    .status-badge{display:none}
+  @media(max-width:960px){
+    .wb-grid{grid-template-columns:1fr}
+    .status-pill{display:none}
     .kpis,.matrix{grid-template-columns:repeat(2,minmax(0,1fr))}
     .two-col,.split-equal{grid-template-columns:1fr}
   }
@@ -523,10 +534,11 @@ INDEX_HTML = r"""<!doctype html>
 <a class="skip-link" href="#main-workspace">Skip to main workspace</a>
 <div id="liveAnnouncer" class="sr-only" aria-live="polite"></div>
 
-<header class="topbar">
-  <div class="topbar-inner">
+<div class="topbar-wrap">
+  <header class="topbar-pill">
     <div class="brand-row">
-      <h1 class="brand-name">SKILLGUARD</h1>
+      <span class="brand-nodes" aria-hidden="true"><i></i><i></i><i></i></span>
+      <h1 class="brand-name">SkillGuard</h1>
       <span class="brand-ver" id="verBadge">v3.1.0</span>
     </div>
     <nav class="nav-tabs" role="tablist" aria-label="SkillGuard sections">
@@ -545,103 +557,121 @@ INDEX_HTML = r"""<!doctype html>
         </div>
       </details>
     </nav>
-    <div class="status-badge">STATIC · 0 EXECUTED</div>
+    <div class="top-right">
+      <span class="status-pill">STATIC · 0 EXEC</span>
+      <button type="button" class="pink-cta" onclick="document.getElementById('scanFolderBtn').click()">Run Scan</button>
+    </div>
     <span class="hidden" id="corpusBadge"></span>
-  </div>
-</header>
+  </header>
+</div>
 
 <div class="app-shell">
 <main id="main-workspace">
-  <!-- 1. SCANNER WORKBENCH -->
+  <!-- 1. SCANNER WORKBENCH (n8n Canvas + typesafe.ai Retro Windows) -->
   <section id="panel-scanner" role="tabpanel" aria-labelledby="tabbtn-scanner">
-    <div class="wb-header">
-      <h2 class="wb-title">Inspect skills before they execute.</h2>
-      <details class="actions-menu">
-        <summary>Actions ▾</summary>
-        <div class="actions-popover">
-          <button type="button" class="btn" id="sendToLlmBtn">LLM review</button>
-          <button type="button" class="btn" id="exportJsonBtn">Export JSON</button>
-          <button type="button" class="btn" id="exportSarifBtn">Export SARIF</button>
-          <button type="button" class="btn" id="exportHtmlBtn">Export HTML</button>
-        </div>
-      </details>
-    </div>
-
-    <div class="wb-cmd" id="folderModeBox">
-      <div class="mode-seg" role="group" aria-label="Scan input mode">
-        <button type="button" class="active" id="modeFolderBtn">Folder</button>
-        <button type="button" id="modeTextBtn">Paste</button>
-      </div>
-      <label for="folderInput" class="sr-only">Skill folder path</label>
-      <input type="text" class="wb-input" id="folderInput" value="examples/risky-skill" placeholder="examples/risky-skill" autocomplete="off">
-      <button type="button" class="scan-btn" id="scanFolderBtn">SCAN</button>
-    </div>
-
-    <div class="hidden" id="textModeBox" style="padding:12px 0;border-bottom:1px solid var(--line)">
-      <div class="row" style="margin-bottom:8px">
-        <button type="button" class="btn secondary sm" id="backFolderBtn">← Folder</button>
-        <label for="pasteFilename" class="sr-only">Virtual filename</label>
-        <input type="text" class="wb-input" id="pasteFilename" value="SKILL.md" style="max-width:220px">
-        <button type="button" class="scan-btn" id="scanTextBtn">SCAN</button>
-      </div>
-      <label for="pasteInput" class="sr-only">Untrusted SKILL.md or script text</label>
-      <textarea id="pasteInput" placeholder="Paste SKILL.md or helper code..."></textarea>
-    </div>
-
-    <div id="scanError" class="notice error hidden" style="margin-top:12px" role="alert"></div>
-
-    <div class="workbench">
-      <!-- Left pane: grouped vertical sample list -->
-      <aside class="wb-left" aria-label="Sample skill packs">
-        <div id="quickPicks"></div>
-      </aside>
-
-      <!-- Right pane: Verdict + Pack Graph + 6-row Telemetry + Findings -->
-      <div class="wb-right" id="verdictHero">
-        <div>
-          <div class="verdict-row">
-            <div class="verdict-main">
+    <div class="wb-grid">
+      <!-- Left Rail: typesafe.ai Confidence Window + Sample Capsules -->
+      <aside class="stack">
+        <div class="ts-win">
+          <div class="ts-titlebar">
+            <span>SKILLGUARD // CONFIDENCE</span>
+            <span id="passRatio">06 / 06 PASS</span>
+          </div>
+          <div class="ts-body">
+            <div class="row between">
               <span class="score-num" id="scoreNum">0</span>
-              <span class="verdict-label" id="verdictPill">SAFE</span>
+              <span class="verdict-badge safe" id="verdictPill">SAFE</span>
+            </div>
+            <div class="row between" style="margin-top:6px">
               <span class="verdict-meta" id="trustPill">Grade A+</span>
               <span class="verdict-meta" id="findingSummary">0 findings</span>
             </div>
-            <span class="verdict-meta" id="resultMeta"></span>
+            <div class="conf-grid" id="confMatrixCells" aria-label="6-module pass grid"></div>
+            <div style="height:2px;background:var(--line);margin-top:10px"><div id="ringFill" style="height:100%;width:0%;background:var(--pink);transition:width 240ms ease"></div></div>
           </div>
-          <div class="bar-track" style="margin-top:10px"><div class="bar-fill" id="ringFill"></div></div>
         </div>
 
-        <div class="pack-graph-wrap">
-          <div class="pack-graph-head">
-            <span>PACK GRAPH</span>
-            <span id="graphMeta">0 files</span>
+        <div class="ts-win">
+          <div class="ts-titlebar">
+            <span>PACKS // SAMPLES</span>
+            <span>SELECT</span>
           </div>
-          <canvas id="packGraph" aria-label="Scanned pack file graph"></canvas>
+          <div class="ts-body" id="quickPicks"></div>
+        </div>
+      </aside>
+
+      <!-- Right Main: Command Bar + n8n Workflow Canvas + typesafe.ai Findings Window -->
+      <div class="stack" id="verdictHero">
+        <div class="cmd-strip" id="folderModeBox">
+          <div class="mode-seg" role="group" aria-label="Scan input mode">
+            <button type="button" class="active" id="modeFolderBtn">Folder</button>
+            <button type="button" id="modeTextBtn">Paste</button>
+          </div>
+          <label for="folderInput" class="sr-only">Skill folder path</label>
+          <input type="text" class="wb-input" id="folderInput" value="examples/risky-skill" placeholder="examples/risky-skill" autocomplete="off">
+          <button type="button" class="pink-cta" id="scanFolderBtn">Scan</button>
+          <details class="actions-menu">
+            <summary>Export ▾</summary>
+            <div class="actions-popover">
+              <button type="button" class="btn" id="sendToLlmBtn">LLM review</button>
+              <button type="button" class="btn" id="exportJsonBtn">Export JSON</button>
+              <button type="button" class="btn" id="exportSarifBtn">Export SARIF</button>
+              <button type="button" class="btn" id="exportHtmlBtn">Export HTML</button>
+            </div>
+          </details>
         </div>
 
-        <div class="telemetry-list" id="catBars" aria-label="Module telemetry"></div>
-
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">File:Line</th>
-                <th scope="col">Rule</th>
-                <th scope="col">Severity</th>
-                <th scope="col">Message</th>
-              </tr>
-            </thead>
-            <tbody id="findingsBody">
-              <tr><td colspan="4" class="empty-state">No findings.</td></tr>
-            </tbody>
-          </table>
+        <div class="hidden" id="textModeBox" style="background:#212121;border:1px solid var(--line);border-radius:8px;padding:12px">
+          <div class="row" style="margin-bottom:8px">
+            <button type="button" class="btn secondary sm" id="backFolderBtn">← Folder</button>
+            <label for="pasteFilename" class="sr-only">Virtual filename</label>
+            <input type="text" id="pasteFilename" value="SKILL.md" style="max-width:220px">
+            <button type="button" class="pink-cta" id="scanTextBtn">Scan</button>
+          </div>
+          <label for="pasteInput" class="sr-only">Untrusted SKILL.md or script text</label>
+          <textarea id="pasteInput" placeholder="Paste SKILL.md or helper code..."></textarea>
         </div>
 
-        <details class="disclosure">
-          <summary>Trust breakdown ▾</summary>
-          <div class="criteria-grid" id="trustCriteriaGrid"></div>
-          <div class="checks-row" id="trustChecksRow"></div>
-        </details>
+        <div id="scanError" class="notice error hidden" role="alert"></div>
+
+        <!-- n8n Interactive Dotted Workflow Canvas -->
+        <div class="n8n-canvas">
+          <div class="n8n-head">
+            <span class="verdict-meta" id="resultMeta">examples/risky-skill</span>
+            <span class="verdict-meta">CLICK ANY NODE TO INSPECT</span>
+          </div>
+          <div class="dag-stage" id="n8nDag"></div>
+        </div>
+
+        <!-- typesafe.ai Retro Window: Findings Table -->
+        <div class="ts-win">
+          <div class="ts-titlebar">
+            <span>FINDINGS // STATIC EVIDENCE</span>
+            <span id="findingsCountBar">0 ROWS</span>
+          </div>
+          <div class="ts-body">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">File:Line</th>
+                    <th scope="col">Rule</th>
+                    <th scope="col">Severity</th>
+                    <th scope="col">Message</th>
+                  </tr>
+                </thead>
+                <tbody id="findingsBody">
+                  <tr><td colspan="4" class="empty-state">No findings.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <details style="margin-top:10px">
+              <summary style="cursor:pointer;font-family:var(--font-mono);font-size:11px;color:var(--muted)">TRUST BREAKDOWN ▾</summary>
+              <div class="criteria-grid" id="trustCriteriaGrid"></div>
+              <div class="checks-row" id="trustChecksRow"></div>
+            </details>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -1137,66 +1167,86 @@ function relPathOnly(p){
   return idx >= 0 ? s.slice(idx + 12) : s;
 }
 
-function drawPackGraph(res){
-  const canvas = document.getElementById("packGraph");
-  if(!canvas) return;
-  const ctx = canvas.getContext("2d");
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const w = canvas.clientWidth || 640;
-  const h = canvas.clientHeight || 112;
-  canvas.width = Math.round(w * dpr);
-  canvas.height = Math.round(h * dpr);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, w, h);
+function renderN8nDag(res, catTotals){
+  const stage = document.getElementById("n8nDag");
+  if(!stage) return;
+  const anyFlag = (res.findings || []).length > 0;
+  const mods = [
+    {id:"pi",  key:"prompt-injection",  icon:"PI",  title:"Prompt Inj",   sub:"SG-PI",    x:175, y:24},
+    {id:"cr",  key:"credential-access", icon:"KEY", title:"Credentials",  sub:"SG-CRED",  x:175, y:146},
+    {id:"sh",  key:"shell-execution",   icon:"SH",  title:"Shell & AST",  sub:"SG-SHELL", x:325, y:24},
+    {id:"net", key:"network",           icon:"NET", title:"Network",      sub:"SG-NET",   x:325, y:146}
+  ];
+  const subs = [
+    {icon:"OBF", title:"Obfuscation", key:"obfuscation", x:485, y:178},
+    {icon:"PRM", title:"Permissions", key:"permissions", x:575, y:178}
+  ];
 
-  const fileHits = {};
-  for(const f of (res.findings || [])){
-    fileHits[f.file] = (fileHits[f.file] || 0) + 1;
+  // Cubic Bezier SVG paths
+  const trigOut = {x: 108, y: 118};
+  const gateIn = {x: 470, y: 86};
+  let paths = "";
+  for(const m of mods){
+    const hit = (catTotals[m.key] || 0) > 0;
+    const col = hit ? "#e5484d" : "#22c55e";
+    const mx = (trigOut.x + m.x) / 2;
+    paths += `<path d="M ${trigOut.x} ${trigOut.y} C ${mx} ${trigOut.y}, ${mx} ${m.y + 34}, ${m.x} ${m.y + 34}" fill="none" stroke="${col}" stroke-width="1.8"/>`;
+    const gx = (m.x + 68 + gateIn.x) / 2;
+    paths += `<path d="M ${m.x + 68} ${m.y + 34} C ${gx} ${m.y + 34}, ${gx} ${gateIn.y}, ${gateIn.x} ${gateIn.y}" fill="none" stroke="${col}" stroke-width="1.8"/>`;
   }
-  const files = Object.keys(fileHits);
-  if(!files.length) files.push("SKILL.md");
-  const metaEl = document.getElementById("graphMeta");
-  if(metaEl){
-    metaEl.textContent = `${res.files_scanned || files.length} file(s) · ${Object.keys(fileHits).length} flagged`;
-  }
-
-  const rootX = 72, rootY = h / 2;
-  const nodes = files.slice(0, 8).map((name, i, arr) => {
-    const step = (w - 190) / Math.max(1, arr.length);
-    const x = 180 + i * step + Math.min(step * 0.4, 48);
-    const y = arr.length === 1 ? h / 2 : (28 + (i % 2) * (h - 56));
-    return {name, x, y, hits: fileHits[name] || 0};
-  });
-
-  // Edges from pack root to file nodes
-  ctx.lineWidth = 1;
-  for(const n of nodes){
-    ctx.strokeStyle = n.hits > 0 ? "rgba(255,61,0,0.45)" : "#23232a";
-    ctx.beginPath();
-    ctx.moveTo(rootX, rootY);
-    ctx.lineTo(n.x, n.y);
-    ctx.stroke();
+  for(const s of subs){
+    const hit = (catTotals[s.key] || 0) > 0;
+    const col = hit ? "#e5484d" : "#525252";
+    paths += `<path d="M ${s.x + 25} 118 C ${s.x + 25} 148, ${s.x + 25} 148, ${s.x + 25} ${s.y}" fill="none" stroke="${col}" stroke-width="1.6" stroke-dasharray="5 5"/>`;
   }
 
-  // Root pack node
-  ctx.fillStyle = "#ececf0";
-  ctx.beginPath();
-  ctx.arc(rootX, rootY, 4, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.font = '12px ui-monospace, Consolas, monospace';
-  ctx.fillStyle = "#9a9aa5";
-  ctx.fillText("pack", rootX - 42, rootY + 4);
+  const stickyTitle = anyFlag ? "WHY WAS THIS FLAGGED?" : "WHAT DID THE SCANNER VERIFY?";
+  const cats = Object.keys(catTotals);
+  const stickyText = anyFlag
+    ? `Triggered ${cats.join(", ")} across ${res.files_scanned} file(s). Zero code was executed.`
+    : `All 6 static analysis modules passed across ${res.files_scanned} file(s). No risky patterns found.`;
 
-  // File nodes
-  for(const n of nodes){
-    ctx.fillStyle = n.hits > 0 ? "#ff3d00" : "#9a9aa5";
-    ctx.beginPath();
-    ctx.arc(n.x, n.y, n.hits > 0 ? 5 : 4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = n.hits > 0 ? "#ececf0" : "#9a9aa5";
-    const label = n.name.length > 22 ? "…" + n.name.slice(-20) : n.name;
-    ctx.fillText(n.hits > 0 ? `${label} (${n.hits})` : label, n.x + 10, n.y + 4);
-  }
+  stage.innerHTML = `
+    <svg class="dag-svg" viewBox="0 0 820 260" preserveAspectRatio="none">${paths}</svg>
+
+    <div class="n8n-node trigger passed" style="left:40px;top:84px">
+      <span class="node-icon">MD</span>
+      <span class="node-badge ok">✓</span>
+      <div class="node-label">SKILL.md<span class="node-sub">${res.files_scanned} file(s)</span></div>
+    </div>
+
+    ${mods.map(m => {
+      const pts = catTotals[m.key] || 0;
+      const hit = pts > 0;
+      return `<div class="n8n-node action ${hit ? 'flagged' : 'passed'}" style="left:${m.x}px;top:${m.y}px" data-cat="${m.key}">
+        <span class="node-icon">${m.icon}</span>
+        <span class="node-badge ${hit ? 'hit' : 'ok'}">${hit ? '!' : '✓'}</span>
+        <div class="node-label">${m.title}<span class="node-sub">${hit ? '+' + pts + ' pts' : 'clean'}</span></div>
+      </div>`;
+    }).join("")}
+
+    <div class="n8n-node gate ${anyFlag ? 'flagged' : 'passed'}" style="left:470px;top:55px">
+      <span class="node-icon">${anyFlag ? '!' : '✓'}</span>
+      <div>
+        <div style="font-size:12px;font-weight:700;color:#fff">Policy Gate</div>
+        <div style="font-family:var(--font-mono);font-size:10px;color:var(--muted)">${esc(res.verdict)}</div>
+      </div>
+    </div>
+
+    ${subs.map(s => {
+      const pts = catTotals[s.key] || 0;
+      const hit = pts > 0;
+      return `<div class="n8n-node sub ${hit ? 'flagged' : ''}" style="left:${s.x}px;top:${s.y}px" data-cat="${s.key}">
+        <span class="node-icon" style="font-size:11px">${s.icon}</span>
+        <div class="node-label">${s.title}</div>
+      </div>`;
+    }).join("")}
+
+    <div class="sticky-note">
+      <div class="sticky-head">${stickyTitle}</div>
+      <div class="sticky-body">${esc(stickyText)}</div>
+    </div>
+  `;
 }
 
 function renderScan(res, sarif){
@@ -1206,54 +1256,36 @@ function renderScan(res, sarif){
 
   const score = Math.max(0, Math.min(100, Number(res.risk_score) || 0));
   const isDanger = res.verdict === "DANGEROUS" || res.verdict === "RISKY";
-  const accentCol = isDanger ? "#ff3d00" : "#ececf0";
 
   document.getElementById("resultMeta").textContent = relPathOnly(res.folder);
-  const scoreEl = document.getElementById("scoreNum");
-  scoreEl.textContent = String(score);
-
-  const bar = document.getElementById("ringFill");
-  if(bar){
-    bar.style.width = `${score}%`;
-    bar.style.backgroundColor = isDanger ? "#ff3d00" : "#9a9aa5";
-  }
+  document.getElementById("scoreNum").textContent = String(score);
 
   const vPill = document.getElementById("verdictPill");
   vPill.textContent = res.verdict;
-  vPill.style.color = accentCol;
+  vPill.className = `verdict-badge ${isDanger ? 'danger' : 'safe'}`;
 
   const st = res.skill_trust || {grade: "—", label: "", trust_score: 0, breakdown: {}};
   const bd = st.breakdown || {};
   document.getElementById("trustPill").textContent = `Grade ${st.grade}`;
-  document.getElementById("findingSummary").textContent =
-    `${res.findings.length} finding${res.findings.length === 1 ? "" : "s"} · ${res.files_scanned} file${res.files_scanned === 1 ? "" : "s"}`;
-
-  drawPackGraph(res);
+  document.getElementById("findingSummary").textContent = `${res.findings.length} findings`;
+  const fcBar = document.getElementById("findingsCountBar");
+  if(fcBar) fcBar.textContent = `${res.findings.length} ROWS`;
 
   const catTotals = {};
   for(const f of res.findings){
     catTotals[f.category] = (catTotals[f.category] || 0) + (Number(f.points) || 0);
   }
-  const MODULES = [
-    ["01 PROMPT-INJ", "prompt-injection"],
-    ["02 CREDENTIALS", "credential-access"],
-    ["03 SHELL-EXEC", "shell-execution"],
-    ["04 NETWORK", "network"],
-    ["05 OBFUSCATION", "obfuscation"],
-    ["06 PERMISSIONS", "permissions"]
-  ];
-  const barsEl = document.getElementById("catBars");
-  if(barsEl){
-    barsEl.innerHTML = MODULES.map(([label, key]) => {
-      const hit = (catTotals[key] || 0) > 0;
-      return `<div class="tel-row">
-        <span class="tel-name">${label}</span>
-        <span class="tel-state ${hit ? 'flag' : 'pass'}">
-          <span class="${hit ? 'dot-solid' : 'dot-hollow'}"></span>${hit ? 'FLAG' : 'PASS'}
-        </span>
-      </div>`;
-    }).join("");
+
+  const keys = ["prompt-injection","credential-access","shell-execution","network","obfuscation","permissions"];
+  const passedCount = keys.filter(k => !(catTotals[k] > 0)).length;
+  const prEl = document.getElementById("passRatio");
+  if(prEl) prEl.textContent = `0${passedCount} / 06 PASS`;
+  const cmEl = document.getElementById("confMatrixCells");
+  if(cmEl){
+    cmEl.innerHTML = keys.map(k => `<div class="conf-cell ${(catTotals[k] || 0) > 0 ? 'flag' : 'pass'}" title="${k}"></div>`).join("");
   }
+
+  renderN8nDag(res, catTotals);
 
   document.getElementById("trustCriteriaGrid").innerHTML = `
     <div class="crit-cell"><span>Trust score</span><strong>${st.trust_score ?? 0} / 100</strong></div>
@@ -1303,12 +1335,10 @@ function renderScan(res, sarif){
     tr.onkeydown = e => { if(e.key === "Enter" || e.key === " "){ e.preventDefault(); toggle(); } };
   });
 
-  // Highlight active sample in left pane
   const curRel = relPathOnly(res.folder);
   document.querySelectorAll("#quickPicks .sample-item").forEach(btn => {
     btn.classList.toggle("active", btn.dataset.path === curRel);
   });
-
   announce(`Scan complete: risk ${score}, ${res.verdict}, ${res.findings.length} findings.`);
 }
 
