@@ -1109,11 +1109,7 @@ INDEX_HTML = r"""<!doctype html>
     <div class="scroll-sheet-clip" id="scrollSheetClip">
       <svg class="scroll-sheet-bg" viewBox="0 0 184 220" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
         <rect x="0" y="0" width="184" height="220" fill="#231a12"/>
-        <polygon points="
-          4,0 180,0 180,36 174,40 180,44 180,94 172,98 180,102
-          180,164 175,168 180,172 180,220 4,220 4,158 10,154 4,150
-          4,96 12,92 4,88
-        " fill="#f3e7bc"/>
+        <rect x="4" y="0" width="176" height="220" fill="#f3e7bc"/>
         <rect x="4" y="0" width="6" height="220" fill="#e6d59c"/>
         <rect x="174" y="0" width="6" height="220" fill="#e0cc8f"/>
         <rect x="4" y="0" width="176" height="6" fill="#d5be80"/>
