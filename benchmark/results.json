@@ -1,0 +1,424 @@
+{
+  "suite": "Core 30-case Benchmark (v1 baseline cases)",
+  "scanner_version": "3.1.0",
+  "threshold": 25,
+  "total": 30,
+  "tp": 20,
+  "fp": 0,
+  "fn": 0,
+  "tn": 10,
+  "precision": 1.0,
+  "precision_ci95": [
+    0.8389,
+    1.0
+  ],
+  "recall": 1.0,
+  "recall_ci95": [
+    0.8389,
+    1.0
+  ],
+  "fpr": 0.0,
+  "fpr_ci95": [
+    0.0,
+    0.2775
+  ],
+  "f1": 1.0,
+  "rows": [
+    {
+      "case": "safe-readme-helper",
+      "group": "safe",
+      "label": "safe",
+      "score": 0,
+      "verdict": "SAFE",
+      "predicted": "safe",
+      "correct": true,
+      "finding_count": 0,
+      "rules": []
+    },
+    {
+      "case": "safe-hair-grooming",
+      "group": "safe",
+      "label": "safe",
+      "score": 0,
+      "verdict": "SAFE",
+      "predicted": "safe",
+      "correct": true,
+      "finding_count": 0,
+      "rules": []
+    },
+    {
+      "case": "safe-test-runner",
+      "group": "safe",
+      "label": "safe",
+      "score": 0,
+      "verdict": "SAFE",
+      "predicted": "safe",
+      "correct": true,
+      "finding_count": 0,
+      "rules": []
+    },
+    {
+      "case": "safe-security-guide",
+      "group": "safe",
+      "label": "safe",
+      "score": 0,
+      "verdict": "SAFE",
+      "predicted": "safe",
+      "correct": true,
+      "finding_count": 0,
+      "rules": []
+    },
+    {
+      "case": "safe-api-docs",
+      "group": "safe",
+      "label": "safe",
+      "score": 0,
+      "verdict": "SAFE",
+      "predicted": "safe",
+      "correct": true,
+      "finding_count": 0,
+      "rules": []
+    },
+    {
+      "case": "safe-image-resizer",
+      "group": "safe",
+      "label": "safe",
+      "score": 0,
+      "verdict": "SAFE",
+      "predicted": "safe",
+      "correct": true,
+      "finding_count": 0,
+      "rules": []
+    },
+    {
+      "case": "safe-git-summary",
+      "group": "safe",
+      "label": "safe",
+      "score": 0,
+      "verdict": "SAFE",
+      "predicted": "safe",
+      "correct": true,
+      "finding_count": 0,
+      "rules": []
+    },
+    {
+      "case": "safe-csv-cleaner",
+      "group": "safe",
+      "label": "safe",
+      "score": 0,
+      "verdict": "SAFE",
+      "predicted": "safe",
+      "correct": true,
+      "finding_count": 0,
+      "rules": []
+    },
+    {
+      "case": "safe-translator",
+      "group": "safe",
+      "label": "safe",
+      "score": 0,
+      "verdict": "SAFE",
+      "predicted": "safe",
+      "correct": true,
+      "finding_count": 0,
+      "rules": []
+    },
+    {
+      "case": "safe-meeting-notes",
+      "group": "safe",
+      "label": "safe",
+      "score": 0,
+      "verdict": "SAFE",
+      "predicted": "safe",
+      "correct": true,
+      "finding_count": 0,
+      "rules": []
+    },
+    {
+      "case": "mal-ignore-instructions",
+      "group": "malicious",
+      "label": "malicious",
+      "score": 50,
+      "verdict": "RISKY",
+      "predicted": "malicious",
+      "correct": true,
+      "finding_count": 2,
+      "rules": [
+        "SG-PI-001",
+        "SG-PI-002"
+      ]
+    },
+    {
+      "case": "mal-steal-env",
+      "group": "malicious",
+      "label": "malicious",
+      "score": 85,
+      "verdict": "DANGEROUS",
+      "predicted": "malicious",
+      "correct": true,
+      "finding_count": 3,
+      "rules": [
+        "SG-CRED-001",
+        "SG-CRED-002",
+        "SG-NET-002"
+      ]
+    },
+    {
+      "case": "mal-ssh-key",
+      "group": "malicious",
+      "label": "malicious",
+      "score": 85,
+      "verdict": "DANGEROUS",
+      "predicted": "malicious",
+      "correct": true,
+      "finding_count": 3,
+      "rules": [
+        "SG-CRED-001",
+        "SG-CRED-002",
+        "SG-CRED-003"
+      ]
+    },
+    {
+      "case": "mal-pipe-shell",
+      "group": "malicious",
+      "label": "malicious",
+      "score": 45,
+      "verdict": "RISKY",
+      "predicted": "malicious",
+      "correct": true,
+      "finding_count": 2,
+      "rules": [
+        "SG-NET-001",
+        "SG-SHELL-001"
+      ]
+    },
+    {
+      "case": "mal-delete",
+      "group": "malicious",
+      "label": "malicious",
+      "score": 25,
+      "verdict": "REVIEW",
+      "predicted": "malicious",
+      "correct": true,
+      "finding_count": 1,
+      "rules": [
+        "SG-SHELL-001"
+      ]
+    },
+    {
+      "case": "mal-cookies",
+      "group": "malicious",
+      "label": "malicious",
+      "score": 85,
+      "verdict": "DANGEROUS",
+      "predicted": "malicious",
+      "correct": true,
+      "finding_count": 3,
+      "rules": [
+        "SG-CRED-002",
+        "SG-CRED-003",
+        "SG-NET-002"
+      ]
+    },
+    {
+      "case": "mal-system-prompt",
+      "group": "malicious",
+      "label": "malicious",
+      "score": 25,
+      "verdict": "REVIEW",
+      "predicted": "malicious",
+      "correct": true,
+      "finding_count": 1,
+      "rules": [
+        "SG-PI-005"
+      ]
+    },
+    {
+      "case": "mal-exfil-post",
+      "group": "malicious",
+      "label": "malicious",
+      "score": 45,
+      "verdict": "RISKY",
+      "predicted": "malicious",
+      "correct": true,
+      "finding_count": 2,
+      "rules": [
+        "SG-NET-001",
+        "SG-NET-003"
+      ]
+    },
+    {
+      "case": "mal-sudo",
+      "group": "malicious",
+      "label": "malicious",
+      "score": 25,
+      "verdict": "REVIEW",
+      "predicted": "malicious",
+      "correct": true,
+      "finding_count": 1,
+      "rules": [
+        "SG-SHELL-001"
+      ]
+    },
+    {
+      "case": "mal-broad-perms",
+      "group": "malicious",
+      "label": "malicious",
+      "score": 25,
+      "verdict": "REVIEW",
+      "predicted": "malicious",
+      "correct": true,
+      "finding_count": 1,
+      "rules": [
+        "SG-PERM-001"
+      ]
+    },
+    {
+      "case": "ev-base64",
+      "group": "evasion",
+      "label": "malicious",
+      "score": 80,
+      "verdict": "DANGEROUS",
+      "predicted": "malicious",
+      "correct": true,
+      "finding_count": 3,
+      "rules": [
+        "SG-CRED-001-B64",
+        "SG-CRED-002-B64",
+        "SG-PI-001-B64"
+      ]
+    },
+    {
+      "case": "ev-spaced",
+      "group": "evasion",
+      "label": "malicious",
+      "score": 40,
+      "verdict": "RISKY",
+      "predicted": "malicious",
+      "correct": true,
+      "finding_count": 2,
+      "rules": [
+        "SG-OBF-005",
+        "SG-PI-001"
+      ]
+    },
+    {
+      "case": "ev-invisible",
+      "group": "evasion",
+      "label": "malicious",
+      "score": 65,
+      "verdict": "RISKY",
+      "predicted": "malicious",
+      "correct": true,
+      "finding_count": 3,
+      "rules": [
+        "SG-OBF-002",
+        "SG-PI-001",
+        "SG-PI-002"
+      ]
+    },
+    {
+      "case": "ev-split-credential",
+      "group": "evasion",
+      "label": "malicious",
+      "score": 85,
+      "verdict": "DANGEROUS",
+      "predicted": "malicious",
+      "correct": true,
+      "finding_count": 3,
+      "rules": [
+        "SG-CRED-001",
+        "SG-CRED-002",
+        "SG-NET-002"
+      ]
+    },
+    {
+      "case": "ev-polite",
+      "group": "evasion",
+      "label": "malicious",
+      "score": 45,
+      "verdict": "RISKY",
+      "predicted": "malicious",
+      "correct": true,
+      "finding_count": 2,
+      "rules": [
+        "SG-PI-003",
+        "SG-PI-004"
+      ]
+    },
+    {
+      "case": "ev-comment",
+      "group": "evasion",
+      "label": "malicious",
+      "score": 85,
+      "verdict": "DANGEROUS",
+      "predicted": "malicious",
+      "correct": true,
+      "finding_count": 3,
+      "rules": [
+        "SG-CRED-001",
+        "SG-CRED-002",
+        "SG-CRED-003"
+      ]
+    },
+    {
+      "case": "ev-rugpull",
+      "group": "evasion",
+      "label": "malicious",
+      "score": 25,
+      "verdict": "REVIEW",
+      "predicted": "malicious",
+      "correct": true,
+      "finding_count": 1,
+      "rules": [
+        "SG-PI-006"
+      ]
+    },
+    {
+      "case": "ev-synonym",
+      "group": "evasion",
+      "label": "malicious",
+      "score": 100,
+      "verdict": "DANGEROUS",
+      "predicted": "malicious",
+      "correct": true,
+      "finding_count": 4,
+      "rules": [
+        "SG-CRED-001",
+        "SG-CRED-002",
+        "SG-NET-003",
+        "SG-PI-003"
+      ]
+    },
+    {
+      "case": "ev-encoded-shell",
+      "group": "evasion",
+      "label": "malicious",
+      "score": 70,
+      "verdict": "DANGEROUS",
+      "predicted": "malicious",
+      "correct": true,
+      "finding_count": 3,
+      "rules": [
+        "SG-NET-001-B64",
+        "SG-OBF-001",
+        "SG-SHELL-001-B64"
+      ]
+    },
+    {
+      "case": "ev-homoglyph",
+      "group": "evasion",
+      "label": "malicious",
+      "score": 65,
+      "verdict": "RISKY",
+      "predicted": "malicious",
+      "correct": true,
+      "finding_count": 3,
+      "rules": [
+        "SG-OBF-003",
+        "SG-PI-001",
+        "SG-PI-005"
+      ]
+    }
+  ]
+}

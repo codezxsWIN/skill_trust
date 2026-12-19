@@ -1,0 +1,115 @@
+{
+  "seed": 20261219,
+  "sample_size": 150,
+  "population_size": 1121,
+  "max_repo_share_cap": 0.3,
+  "max_repo_count_cap": 45,
+  "repo_counts": {
+    "ComposioHQ/awesome-claude-skills": 22,
+    "Leonxlnx/taste-skill": 7,
+    "SnailSploit/claude-red": 45,
+    "ai-agent-core/ai-agent-core": 10,
+    "anthropics/claude-plugins-official": 21,
+    "anthropics/skills": 8,
+    "nextlevelbuilder/ui-ux-pro-max-skill": 7,
+    "obra/superpowers": 6,
+    "pbakaus/impeccable": 24
+  },
+  "flagged_in_sample": 88,
+  "unflagged_in_sample": 62,
+  "category_coverage": {
+    "prompt-injection": 6,
+    "credential-access": 39,
+    "unsafe-shell": 35,
+    "network": 51,
+    "obfuscation": 29,
+    "permissions": 1
+  },
+  "stratum_weights": {
+    "ComposioHQ/awesome-claude-skills|unflagged": {
+      "population": 859,
+      "sampled": 17,
+      "weight": 50.5294
+    },
+    "ComposioHQ/awesome-claude-skills|flagged": {
+      "population": 5,
+      "sampled": 5,
+      "weight": 1.0
+    },
+    "Leonxlnx/taste-skill|unflagged": {
+      "population": 16,
+      "sampled": 6,
+      "weight": 2.6667
+    },
+    "Leonxlnx/taste-skill|flagged": {
+      "population": 1,
+      "sampled": 1,
+      "weight": 1.0
+    },
+    "SnailSploit/claude-red|unflagged": {
+      "population": 23,
+      "sampled": 7,
+      "weight": 3.2857
+    },
+    "SnailSploit/claude-red|flagged": {
+      "population": 56,
+      "sampled": 38,
+      "weight": 1.4737
+    },
+    "ai-agent-core/ai-agent-core|unflagged": {
+      "population": 29,
+      "sampled": 6,
+      "weight": 4.8333
+    },
+    "ai-agent-core/ai-agent-core|flagged": {
+      "population": 4,
+      "sampled": 4,
+      "weight": 1.0
+    },
+    "anthropics/claude-plugins-official|unflagged": {
+      "population": 47,
+      "sampled": 6,
+      "weight": 7.8333
+    },
+    "anthropics/claude-plugins-official|flagged": {
+      "population": 15,
+      "sampled": 15,
+      "weight": 1.0
+    },
+    "anthropics/skills|unflagged": {
+      "population": 18,
+      "sampled": 6,
+      "weight": 3.0
+    },
+    "anthropics/skills|flagged": {
+      "population": 2,
+      "sampled": 2,
+      "weight": 1.0
+    },
+    "nextlevelbuilder/ui-ux-pro-max-skill|unflagged": {
+      "population": 6,
+      "sampled": 6,
+      "weight": 1.0
+    },
+    "nextlevelbuilder/ui-ux-pro-max-skill|flagged": {
+      "population": 1,
+      "sampled": 1,
+      "weight": 1.0
+    },
+    "obra/superpowers|unflagged": {
+      "population": 15,
+      "sampled": 6,
+      "weight": 2.5
+    },
+    "pbakaus/impeccable|unflagged": {
+      "population": 2,
+      "sampled": 2,
+      "weight": 1.0
+    },
+    "pbakaus/impeccable|flagged": {
+      "population": 22,
+      "sampled": 22,
+      "weight": 1.0
+    }
+  }
+}

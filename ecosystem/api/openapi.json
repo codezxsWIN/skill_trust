@@ -1,0 +1,57 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "SkillGuard Local Security API",
+    "version": "3.0.0",
+    "description": "Zero-dependency local HTTP API for static AI agent SKILL.md scanning, SkillTrust criterion breakdowns, public corpus leaderboards, semantic LLM review, and watch event logs."
+  },
+  "servers": [{"url": "http://127.0.0.1:8765"}],
+  "paths": {
+    "/api/health": {"get": {"summary": "Server health, scanner version, uptime, and dataset counts", "responses": {"200": {"description": "OK"}}}},
+    "/api/openapi": {"get": {"summary": "OpenAPI 3.0.3 specification JSON", "responses": {"200": {"description": "OK"}}}},
+    "/api/overview": {"get": {"summary": "Bootstrap payload: benchmarks, rules, quick picks, competitors, threat stages", "responses": {"200": {"description": "OK"}}}},
+    "/api/scan": {
+      "post": {
+        "summary": "Scan a local skill folder and return findings, SkillTrust breakdown, and SARIF 2.1.0",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["folder"], "properties": {"folder": {"type": "string"}, "record_event": {"type": "boolean"}}}}}},
+        "responses": {"200": {"description": "Scan result + SARIF"}}
+      }
+    },
+    "/api/scan-text": {
+      "post": {
+        "summary": "Scan raw SKILL.md or Python snippet without writing to disk",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["text"], "properties": {"text": {"type": "string"}, "filename": {"type": "string"}}}}}},
+        "responses": {"200": {"description": "Scan result + SARIF"}}
+      }
+    },
+    "/api/skills/trust": {
+      "get": {
+        "summary": "Get SkillTrust grade (A+/B/C/D) and per-criterion breakdown for a skill folder",
+        "parameters": [{"name": "folder", "in": "query", "required": true, "schema": {"type": "string"}}],
+        "responses": {"200": {"description": "SkillTrust breakdown"}}
+      }
+    },
+    "/api/llm-review": {
+      "post": {
+        "summary": "Run semantic LLM review via OpenAI-compatible API or Ollama (clean fallback offline)",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "properties": {"folder": {"type": "string"}, "text": {"type": "string"}, "provider": {"type": "string"}, "base_url": {"type": "string"}, "model": {"type": "string"}, "api_key": {"type": "string"}}}}}},
+        "responses": {"200": {"description": "Semantic review result or clean degraded precheck"}}
+      }
+    },
+    "/api/corpus": {"get": {"summary": "Public GitHub skills corpus report and SkillTrust leaderboard", "responses": {"200": {"description": "OK"}}}},
+    "/api/competitors": {"get": {"summary": "Competitor benchmark comparison matrix data", "responses": {"200": {"description": "OK"}}}},
+    "/api/events": {"get": {"summary": "Recent watch/scan/exfil events from ecosystem/events.jsonl", "responses": {"200": {"description": "OK"}}}},
+    "/api/events/clear": {"post": {"summary": "Clear the local watch event log", "responses": {"200": {"description": "OK"}}}},
+    "/api/watch/scan": {
+      "post": {
+        "summary": "Run a watch-mode scan on a folder, record event to events.jsonl, and optionally POST webhook",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["folder"], "properties": {"folder": {"type": "string"}, "webhook": {"type": "string"}, "threshold": {"type": "integer"}}}}}},
+        "responses": {"200": {"description": "Recorded event"}}
+      }
+    },
+    "/api/benchmarks/core": {"get": {"summary": "Core 30-case benchmark results with Wilson 95% CIs", "responses": {"200": {"description": "OK"}}}},
+    "/api/benchmarks/hard": {"get": {"summary": "Hard stress 10-case benchmark results with Wilson 95% CIs", "responses": {"200": {"description": "OK"}}}},
+    "/api/benchmarks/rerun": {"post": {"summary": "Re-run both benchmark suites", "responses": {"200": {"description": "OK"}}}},
+    "/api/export-html": {"post": {"summary": "Render standalone HTML report from scan result JSON", "responses": {"200": {"description": "text/html"}}}}
+  }
+}

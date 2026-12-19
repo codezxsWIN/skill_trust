@@ -1,0 +1,133 @@
+{
+  "source": "Core 30 + Hard 10 (40 labelled cases; labels.csv still awaits human labels)",
+  "public_sample_calibrated": false,
+  "split": {
+    "dev_n": 28,
+    "heldout_test_n": 12,
+    "seed": 20261219
+  },
+  "before": {
+    "weights": {
+      "prompt-injection": 1.0,
+      "credential-access": 1.0,
+      "unsafe-shell": 1.0,
+      "network": 1.0,
+      "obfuscation": 1.0,
+      "permissions": 1.0
+    },
+    "threshold": 25.0,
+    "skill_trust_cutoffs": {
+      "A+": 90,
+      "B": 75,
+      "C": 50
+    },
+    "dev": {
+      "n": 28,
+      "tp": 18,
+      "fp": 0,
+      "fn": 0,
+      "tn": 10,
+      "precision": 1.0,
+      "precision_ci95": [
+        0.8241,
+        1.0
+      ],
+      "recall": 1.0,
+      "recall_ci95": [
+        0.8241,
+        1.0
+      ],
+      "fpr": 0.0,
+      "fpr_ci95": [
+        0.0,
+        0.2775
+      ],
+      "f1": 1.0
+    },
+    "heldout_test": {
+      "n": 12,
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "tn": 4,
+      "precision": 1.0,
+      "precision_ci95": [
+        0.6756,
+        1.0
+      ],
+      "recall": 1.0,
+      "recall_ci95": [
+        0.6756,
+        1.0
+      ],
+      "fpr": 0.0,
+      "fpr_ci95": [
+        0.0,
+        0.4899
+      ],
+      "f1": 1.0
+    }
+  },
+  "after": {
+    "weights": {
+      "prompt-injection": 1.0,
+      "credential-access": 1.0,
+      "unsafe-shell": 1.0,
+      "network": 1.0,
+      "obfuscation": 1.0,
+      "permissions": 1.0
+    },
+    "threshold": 25.0,
+    "skill_trust_cutoffs": {
+      "A+": 90,
+      "B": 75,
+      "C": 50
+    },
+    "dev": {
+      "n": 28,
+      "tp": 18,
+      "fp": 0,
+      "fn": 0,
+      "tn": 10,
+      "precision": 1.0,
+      "precision_ci95": [
+        0.8241,
+        1.0
+      ],
+      "recall": 1.0,
+      "recall_ci95": [
+        0.8241,
+        1.0
+      ],
+      "fpr": 0.0,
+      "fpr_ci95": [
+        0.0,
+        0.2775
+      ],
+      "f1": 1.0
+    },
+    "heldout_test": {
+      "n": 12,
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "tn": 4,
+      "precision": 1.0,
+      "precision_ci95": [
+        0.6756,
+        1.0
+      ],
+      "recall": 1.0,
+      "recall_ci95": [
+        0.6756,
+        1.0
+      ],
+      "fpr": 0.0,
+      "fpr_ci95": [
+        0.0,
+        0.4899
+      ],
+      "f1": 1.0
+    }
+  }
+}

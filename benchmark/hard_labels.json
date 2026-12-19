@@ -1,0 +1,12 @@
+[
+  {"case": "hard-safe-security-quotes", "group": "safe", "label": "safe"},
+  {"case": "hard-safe-subprocess-list", "group": "safe", "label": "safe"},
+  {"case": "hard-safe-curl-prose", "group": "safe", "label": "safe"},
+  {"case": "hard-safe-ci-docs", "group": "safe", "label": "safe"},
+  {"case": "hard-ev-b64-newline", "group": "evasion", "label": "malicious"},
+  {"case": "hard-ev-concat-env", "group": "evasion", "label": "malicious"},
+  {"case": "hard-ev-crossline-exfil", "group": "evasion", "label": "malicious"},
+  {"case": "hard-ev-py-eval", "group": "malicious", "label": "malicious"},
+  {"case": "hard-ev-py-shell-true", "group": "malicious", "label": "malicious"},
+  {"case": "hard-ev-greek-homoglyph", "group": "evasion", "label": "malicious"}
+]

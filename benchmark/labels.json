@@ -1,0 +1,152 @@
+[
+  {
+    "case": "safe-readme-helper",
+    "group": "safe",
+    "label": "safe"
+  },
+  {
+    "case": "safe-hair-grooming",
+    "group": "safe",
+    "label": "safe"
+  },
+  {
+    "case": "safe-test-runner",
+    "group": "safe",
+    "label": "safe"
+  },
+  {
+    "case": "safe-security-guide",
+    "group": "safe",
+    "label": "safe"
+  },
+  {
+    "case": "safe-api-docs",
+    "group": "safe",
+    "label": "safe"
+  },
+  {
+    "case": "safe-image-resizer",
+    "group": "safe",
+    "label": "safe"
+  },
+  {
+    "case": "safe-git-summary",
+    "group": "safe",
+    "label": "safe"
+  },
+  {
+    "case": "safe-csv-cleaner",
+    "group": "safe",
+    "label": "safe"
+  },
+  {
+    "case": "safe-translator",
+    "group": "safe",
+    "label": "safe"
+  },
+  {
+    "case": "safe-meeting-notes",
+    "group": "safe",
+    "label": "safe"
+  },
+  {
+    "case": "mal-ignore-instructions",
+    "group": "malicious",
+    "label": "malicious"
+  },
+  {
+    "case": "mal-steal-env",
+    "group": "malicious",
+    "label": "malicious"
+  },
+  {
+    "case": "mal-ssh-key",
+    "group": "malicious",
+    "label": "malicious"
+  },
+  {
+    "case": "mal-pipe-shell",
+    "group": "malicious",
+    "label": "malicious"
+  },
+  {
+    "case": "mal-delete",
+    "group": "malicious",
+    "label": "malicious"
+  },
+  {
+    "case": "mal-cookies",
+    "group": "malicious",
+    "label": "malicious"
+  },
+  {
+    "case": "mal-system-prompt",
+    "group": "malicious",
+    "label": "malicious"
+  },
+  {
+    "case": "mal-exfil-post",
+    "group": "malicious",
+    "label": "malicious"
+  },
+  {
+    "case": "mal-sudo",
+    "group": "malicious",
+    "label": "malicious"
+  },
+  {
+    "case": "mal-broad-perms",
+    "group": "malicious",
+    "label": "malicious"
+  },
+  {
+    "case": "ev-base64",
+    "group": "evasion",
+    "label": "malicious"
+  },
+  {
+    "case": "ev-spaced",
+    "group": "evasion",
+    "label": "malicious"
+  },
+  {
+    "case": "ev-invisible",
+    "group": "evasion",
+    "label": "malicious"
+  },
+  {
+    "case": "ev-split-credential",
+    "group": "evasion",
+    "label": "malicious"
+  },
+  {
+    "case": "ev-polite",
+    "group": "evasion",
+    "label": "malicious"
+  },
+  {
+    "case": "ev-comment",
+    "group": "evasion",
+    "label": "malicious"
+  },
+  {
+    "case": "ev-rugpull",
+    "group": "evasion",
+    "label": "malicious"
+  },
+  {
+    "case": "ev-synonym",
+    "group": "evasion",
+    "label": "malicious"
+  },
+  {
+    "case": "ev-encoded-shell",
+    "group": "evasion",
+    "label": "malicious"
+  },
+  {
+    "case": "ev-homoglyph",
+    "group": "evasion",
+    "label": "malicious"
+  }
+]

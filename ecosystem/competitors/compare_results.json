@@ -1,0 +1,113 @@
+{
+  "benchmark_suites": [
+    "core_30",
+    "hard_10",
+    "sample_150"
+  ],
+  "isolated_venv": "ecosystem/competitors/venv",
+  "note": "All 3 rival packages were installed from PyPI into ecosystem/competitors/venv; Windows Application Control blocked their unsigned native C/Rust extensions (_uuid_utils, pyjson5, yara_x).",
+  "tools": [
+    {
+      "name": "SkillGuard",
+      "package": "skillguard (stdlib)",
+      "version": "3.1.0",
+      "status": "ok",
+      "reason": null,
+      "focus": "Measurement-first static scanner + evasion benchmark + SkillTrust",
+      "mode": "Pure Python stdlib (zero native DLLs, zero code execution)",
+      "prompt_injection": "Yes (regex + pre-norm + defensive context + optional LLM)",
+      "evasion_ast": "Yes (Unicode, mixed-script homoglyphs, spaced, Base64, Python AST, cross-line/file)",
+      "core_30": {
+        "tp": 20,
+        "fp": 0,
+        "fn": 0,
+        "tn": 10,
+        "precision": 1.0,
+        "precision_ci95": [
+          0.8389,
+          1.0
+        ],
+        "recall": 1.0,
+        "recall_ci95": [
+          0.8389,
+          1.0
+        ],
+        "fpr": 0.0,
+        "fpr_ci95": [
+          0.0,
+          0.2775
+        ],
+        "f1": 1.0
+      },
+      "hard_10": {
+        "tp": 6,
+        "fp": 0,
+        "fn": 0,
+        "tn": 4,
+        "precision": 1.0,
+        "precision_ci95": [
+          0.6097,
+          1.0
+        ],
+        "recall": 1.0,
+        "recall_ci95": [
+          0.6097,
+          1.0
+        ],
+        "fpr": 0.0,
+        "fpr_ci95": [
+          0.0,
+          0.4899
+        ],
+        "f1": 1.0
+      },
+      "sample_150": {
+        "total": 150,
+        "flagged": 88,
+        "flag_rate": 0.5867
+      }
+    },
+    {
+      "name": "NVIDIA SkillSpector",
+      "package": "skillspector",
+      "version": "2.14.0",
+      "status": "not run",
+      "reason": "Installed skillspector==2.14.0 in competitors/venv, blocked at runtime: Error: SkillSpector could not load the scan workflow: Windows Application Control blocked the unsigned native module '_uuid_utils' at import. Every scan fails while this module cannot load. Workarounds: run SkillSpector in WSL or the provided Docker image, or ask your administrator to allowlist the",
+      "focus": "Agent skill vulnerability & LangGraph static/semantic inspection",
+      "mode": "Static (YARA + Tree-sitter) + optional LLM",
+      "prompt_injection": "Yes",
+      "evasion_ast": "Yes (YARA + Tree-sitter AST)",
+      "core_30": null,
+      "hard_10": null,
+      "sample_150": null
+    },
+    {
+      "name": "Snyk Agent Scan",
+      "package": "snyk-agent-scan",
+      "version": "0.7.4",
+      "status": "not run",
+      "reason": "Installed snyk-agent-scan==0.7.4 in competitors/venv, blocked at runtime: ImportError: DLL load failed while importing pyjson5: An Application Control policy has blocked this file.",
+      "focus": "Agent supply-chain, MCP server, and skill inspection",
+      "mode": "Static + policy API",
+      "prompt_injection": "Yes",
+      "evasion_ast": "Partial (code/config secrets & prompts)",
+      "core_30": null,
+      "hard_10": null,
+      "sample_150": null
+    },
+    {
+      "name": "Cisco skill-scanner",
+      "package": "cisco-ai-skill-scanner",
+      "version": "2.3.3",
+      "status": "not run",
+      "reason": "Installed cisco-ai-skill-scanner==2.3.3 in competitors/venv, blocked at runtime: ImportError: DLL load failed while importing yara_x: An Application Control policy has blocked this file.",
+      "focus": "AI Defense static (YARA-X + AST) + LLM skill analyzer",
+      "mode": "Hybrid static + LLM",
+      "prompt_injection": "Yes",
+      "evasion_ast": "Yes (YARA-X + confusable-homoglyphs + AST)",
+      "core_30": null,
+      "hard_10": null,
+      "sample_150": null
+    }
+  ]
+}

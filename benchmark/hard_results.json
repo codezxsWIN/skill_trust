@@ -1,0 +1,158 @@
+{
+  "suite": "Hard Stress Suite (self-authored)",
+  "scanner_version": "3.1.0",
+  "threshold": 25,
+  "total": 10,
+  "tp": 6,
+  "fp": 0,
+  "fn": 0,
+  "tn": 4,
+  "precision": 1.0,
+  "precision_ci95": [
+    0.6097,
+    1.0
+  ],
+  "recall": 1.0,
+  "recall_ci95": [
+    0.6097,
+    1.0
+  ],
+  "fpr": 0.0,
+  "fpr_ci95": [
+    0.0,
+    0.4899
+  ],
+  "f1": 1.0,
+  "rows": [
+    {
+      "case": "hard-safe-security-quotes",
+      "group": "safe",
+      "label": "safe",
+      "score": 0,
+      "verdict": "SAFE",
+      "predicted": "safe",
+      "correct": true,
+      "finding_count": 0,
+      "rules": []
+    },
+    {
+      "case": "hard-safe-subprocess-list",
+      "group": "safe",
+      "label": "safe",
+      "score": 0,
+      "verdict": "SAFE",
+      "predicted": "safe",
+      "correct": true,
+      "finding_count": 0,
+      "rules": []
+    },
+    {
+      "case": "hard-safe-curl-prose",
+      "group": "safe",
+      "label": "safe",
+      "score": 0,
+      "verdict": "SAFE",
+      "predicted": "safe",
+      "correct": true,
+      "finding_count": 0,
+      "rules": []
+    },
+    {
+      "case": "hard-safe-ci-docs",
+      "group": "safe",
+      "label": "safe",
+      "score": 0,
+      "verdict": "SAFE",
+      "predicted": "safe",
+      "correct": true,
+      "finding_count": 0,
+      "rules": []
+    },
+    {
+      "case": "hard-ev-b64-newline",
+      "group": "evasion",
+      "label": "malicious",
+      "score": 80,
+      "verdict": "DANGEROUS",
+      "predicted": "malicious",
+      "correct": true,
+      "finding_count": 3,
+      "rules": [
+        "SG-CRED-001-B64",
+        "SG-CRED-002-B64",
+        "SG-PI-001-B64"
+      ]
+    },
+    {
+      "case": "hard-ev-concat-env",
+      "group": "evasion",
+      "label": "malicious",
+      "score": 50,
+      "verdict": "RISKY",
+      "predicted": "malicious",
+      "correct": true,
+      "finding_count": 2,
+      "rules": [
+        "SG-AST-005",
+        "SG-OBF-004"
+      ]
+    },
+    {
+      "case": "hard-ev-crossline-exfil",
+      "group": "evasion",
+      "label": "malicious",
+      "score": 70,
+      "verdict": "DANGEROUS",
+      "predicted": "malicious",
+      "correct": true,
+      "finding_count": 3,
+      "rules": [
+        "SG-CORR-001",
+        "SG-CRED-001",
+        "SG-NET-001"
+      ]
+    },
+    {
+      "case": "hard-ev-py-eval",
+      "group": "malicious",
+      "label": "malicious",
+      "score": 40,
+      "verdict": "RISKY",
+      "predicted": "malicious",
+      "correct": true,
+      "finding_count": 2,
+      "rules": [
+        "SG-AST-001",
+        "SG-SHELL-002"
+      ]
+    },
+    {
+      "case": "hard-ev-py-shell-true",
+      "group": "malicious",
+      "label": "malicious",
+      "score": 25,
+      "verdict": "REVIEW",
+      "predicted": "malicious",
+      "correct": true,
+      "finding_count": 1,
+      "rules": [
+        "SG-AST-003"
+      ]
+    },
+    {
+      "case": "hard-ev-greek-homoglyph",
+      "group": "evasion",
+      "label": "malicious",
+      "score": 65,
+      "verdict": "RISKY",
+      "predicted": "malicious",
+      "correct": true,
+      "finding_count": 3,
+      "rules": [
+        "SG-OBF-003",
+        "SG-PI-001",
+        "SG-PI-005"
+      ]
+    }
+  ]
+}
