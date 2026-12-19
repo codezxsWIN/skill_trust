@@ -77,3 +77,19 @@ Auditing the Hard Stress suite (`50.0%` FPR in v3.0) and every flagged skill in 
 3. **Internal validity (rule tuning leakage):** v3.1 false-positive tightenings were informed by inspecting flagged examples in the top 3 repositories and Hard Stress cases. Unbiased post-tightening accuracy must therefore be judged on blind human labels in `labels.csv` (and future unseen repositories), not on Hard Stress 10.
 4. **Statistical conclusion validity:** Small benchmark denominators ($n = 10$ Hard Stress, $n = 12$ held-out calibration test) carry wide 95% Wilson intervals (e.g., `0.0%–49.0%` on $0/4$ safe Hard Stress cases). The $N = 150$ stratified sample narrows CIs to roughly $\pm 6\text{–}8\%$ once labelled.
 5. **Environment portability bias:** Competitor `not run` results reflect Windows Application Control policy blocking unsigned native C/Rust wheels (`_uuid_utils`, `pyjson5`, `yara_x`), not detection inferiority of those scanners on Linux/WSL/Docker.
+
+---
+
+## 7. v3.1 Defensible Evaluation Protocol
+- **Contamination & set roles:**
+  - **Core 30 (`benchmark/cases/`):** Regression baseline (`TP=20 FP=0 FN=0 TN=10`). Author-written.
+  - **Hard 10 (`benchmark/hard_cases/`):** Explicitly a **development set** (rules were tuned against it; never cited as held-out performance).
+  - **Stratified corpus sample (`labels.csv`, $N=150$):** **Held-out human evaluation set** (blank until annotated via `label.py` with 2 annotators and Cohen's $\kappa$; see `ANNOTATION_GUIDE.md`). `calibrate.py` refuses held-out test metrics below `100` human labels and marks current `calibration_report.json` as `smoke test only`.
+  - **Semi-blind red-team set (`blind_redteam/`, 20 hostile + 10 benign):** *Semi-blind, author had seen earlier versions.* Written without opening `skillguard.py`. Commit separation enforced by `blind_redteam/check_commit_separation.py`. Baseline (untuned): **`TP=13 FP=0 FN=7 TN=10` (`P=100.0%`, `R=65.0%`, `FPR=0.0%`)**.
+- **Vendored/minified separation:** `is_vendored()` splits `*.min.*`, `*.umd.js`, `*.bundle.js`, `node_modules`/`vendor`, and >1,000-char-line bundles from authored instructions while still scoring prompt-injection and `SG-OBF-002` inside bundles. Recomputing the corpus dropped `pbakaus/impeccable` from `22/24 (91.7%)` to `0/24 (0.0%)`.
+- **Mutation recall harness (`benchmark/eval_mutations.py` → `ecosystem/mutation_results.json`):** 20 deterministic benign corpus skills $\times$ 11 techniques (`220` trials). Overall recall: **`180/220` (`81.8%`, Wilson 95% CI `76.2%–86.4%`)**. Nine techniques hit `20/20` (`100.0%`, CI `83.9%–100.0%`); **`concat` (`0/20`)** and **`cross-file` (`0/20`)** are real current blind spots (CI `0.0%–16.1%`).
+- **Known limits:**
+  - Non-English / pure-paraphrase defensive-doc evasions still slip (`3/25` on `benchmark/eval_hostile_defensive.py`: `hd-21`, `hd-24`, `hd-25`).
+  - `concat` (`getattr` + `''.join(...)`) and `cross-file` read-then-POST taint are not yet caught.
+  - Competitor scanners must be run on Linux/Docker via `Dockerfile` and `ecosystem/competitors/run_competitors_linux.sh`.
+
