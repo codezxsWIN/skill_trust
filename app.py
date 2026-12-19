@@ -295,11 +295,12 @@ INDEX_HTML = r"""<!doctype html>
   .kbd-hint{
     font-family:var(--font-mono);font-size:11px;color:var(--color-text-muted);
     background:var(--color-surface-elevated);border:1px solid var(--color-border);
-    border-radius:5px;padding:2px 6px;
+    border-radius:5px;padding:3px 7px;cursor:pointer;
   }
+  .kbd-hint:hover{color:var(--color-text);border-color:var(--color-border-strong)}
 
   .app-shell{
-    max-width:1400px;margin:0 auto;display:grid;
+    max-width:1400px;margin:0 auto;display:grid;align-items:start;
     grid-template-columns:220px minmax(0,1fr);gap:0;min-height:calc(100vh - 52px);
   }
   .tabstrip-wrap{
@@ -376,8 +377,9 @@ INDEX_HTML = r"""<!doctype html>
     .app-shell{grid-template-columns:minmax(0,1fr)}
     .tabstrip-wrap{
       position:static;height:auto;border-right:none;border-bottom:1px solid var(--color-border);
-      padding:6px var(--space-3);overflow-x:auto;
+      padding:6px var(--space-3);overflow-x:auto;scrollbar-width:none;
     }
+    .tabstrip-wrap::-webkit-scrollbar{display:none}
     .tabstrip{flex-direction:row;min-width:max-content;gap:4px}
     .nav-group-label{display:none}
     .tab-btn{width:auto;padding:6px 10px}
@@ -606,6 +608,33 @@ INDEX_HTML = r"""<!doctype html>
     .verdict-hero{grid-template-columns:1fr;justify-items:start;padding:var(--space-4)}
     .stage-card{grid-template-columns:1fr}
   }
+  .report-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-3)}
+  .report-head > div:first-child{min-width:0}
+  .verdict-hero{
+    margin-top:var(--space-4);padding:24px;border-radius:12px;
+    background:var(--color-surface-elevated);
+    border:1px solid var(--color-border);
+    display:flex;align-items:center;gap:24px;flex-wrap:wrap;
+  }
+  .ring-center{
+    position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;line-height:1.05;
+  }
+  .verdict-copy{flex:1;min-width:220px;display:flex;flex-direction:column;gap:8px}
+  .verdict-takeaway{
+    font-size:14px;color:var(--color-text);line-height:1.45;margin:0;max-width:54ch;
+  }
+  .pill{box-shadow:none !important}
+  .loc-cell{white-space:nowrap}
+  .rule-chips{display:flex;flex-wrap:wrap;gap:6px}
+  .rule-chip{
+    font-family:var(--font-mono);font-size:11px;padding:2px 7px;border-radius:5px;
+    background:var(--color-surface-elevated);border:1px solid var(--color-border);
+    color:var(--color-text-muted);white-space:nowrap;
+  }
+  .ci-cell{white-space:nowrap;font-variant-numeric:tabular-nums}
+  .try-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .try-label{font-size:11px;color:var(--color-text-muted);margin-right:2px}
   @keyframes fadeSlideUp{
     from{opacity:0;transform:translateY(4px)}
     to{opacity:1;transform:none}
@@ -638,7 +667,7 @@ INDEX_HTML = r"""<!doctype html>
       </div>
     </div>
     <div class="meta-badges">
-      <span class="kbd-hint">Ctrl+K</span>
+      <button type="button" class="kbd-hint" id="cmdkBtn" title="Focus search (Ctrl+K)">Ctrl+K</button>
       <span class="tag accent" id="verBadge">v3.1.0</span>
       <span class="tag" id="corpusBadge">Corpus loading...</span>
     </div>
@@ -667,49 +696,56 @@ INDEX_HTML = r"""<!doctype html>
 
 <main id="main-workspace">
   <!-- 1. SCANNER -->
-  <section id="panel-scanner" role="tabpanel" aria-labelledby="tabbtn-scanner" class="stack">
-    <div class="panel">
-      <div class="row between" style="margin-bottom:var(--space-3)">
+  <section id="panel-scanner" role="tabpanel" aria-labelledby="tabbtn-scanner" class="stack" style="max-width:780px;margin:0 auto">
+    <div style="text-align:center;padding:8px 0 4px">
+      <h2 style="font-size:1.5rem;font-weight:650;letter-spacing:-0.03em;margin:0">Check a skill for risk</h2>
+      <p class="muted" style="margin:6px 0 0;font-size:13px">Static read-only scan. Zero code execution.</p>
+    </div>
+
+    <div class="panel" style="padding:18px 20px">
+      <div class="row between" style="margin-bottom:12px">
         <div class="seg" role="group" aria-label="Scan input mode">
-          <button type="button" class="active" id="modeFolderBtn">Scan folder</button>
-          <button type="button" id="modeTextBtn">Paste SKILL.md / Python</button>
+          <button type="button" class="active" id="modeFolderBtn">Folder</button>
+          <button type="button" id="modeTextBtn">Paste text</button>
         </div>
-        <span class="muted" style="font-size:var(--text-xs)">Zero code execution; inspects files statically</span>
       </div>
 
       <div id="folderModeBox">
-        <div class="row" style="align-items:flex-end">
+        <div class="row" style="align-items:flex-end;gap:10px">
           <div class="field">
-            <label for="folderInput">Skill folder path (workspace-relative or absolute)</label>
-            <input type="text" id="folderInput" value="examples/risky-skill" autocomplete="off">
+            <label for="folderInput" class="sr-only">Skill folder path</label>
+            <input type="text" id="folderInput" value="examples/risky-skill" placeholder="Path to skill folder..." autocomplete="off">
           </div>
-          <button type="button" class="btn" id="scanFolderBtn">Scan folder</button>
+          <button type="button" class="btn" id="scanFolderBtn" style="min-width:88px">Scan</button>
         </div>
-        <div class="row" style="margin-top:var(--space-3)" id="quickPicks" aria-label="Sample skill quick picks"></div>
+        <div class="try-row">
+          <span class="try-label">Try:</span>
+          <div class="row" style="gap:6px" id="quickPicks" aria-label="Sample skill quick picks"></div>
+        </div>
       </div>
 
       <div id="textModeBox" class="hidden">
-        <div class="row" style="align-items:flex-end;margin-bottom:var(--space-3)">
-          <div class="field" style="max-width:260px">
-            <label for="pasteFilename">Virtual filename</label>
+        <div class="row" style="align-items:flex-end;margin-bottom:var(--space-3);gap:10px">
+          <div class="field" style="max-width:220px">
+            <label for="pasteFilename" class="sr-only">Virtual filename</label>
             <input type="text" id="pasteFilename" value="SKILL.md">
           </div>
-          <button type="button" class="btn" id="scanTextBtn">Scan snippet</button>
+          <button type="button" class="btn" id="scanTextBtn" style="min-width:88px">Scan</button>
         </div>
         <div class="field">
-          <label for="pasteInput">Untrusted SKILL.md or script text</label>
-          <textarea id="pasteInput" placeholder="Paste SKILL.md markdown or Python helper code to inspect..."></textarea>
+          <label for="pasteInput" class="sr-only">Untrusted SKILL.md or script text</label>
+          <textarea id="pasteInput" placeholder="Paste SKILL.md or helper code..."></textarea>
         </div>
       </div>
 
       <div id="scanError" class="notice error hidden" style="margin-top:var(--space-3)" role="alert"></div>
     </div>
 
-    <div class="panel">
-      <div class="row between">
+    <div class="panel" style="padding:22px 24px">
+      <div class="report-head">
         <div>
-          <h2>Inspection report</h2>
-          <div class="muted num" style="font-size:var(--text-xs)" id="resultMeta">Ready to scan</div>
+          <h2 style="font-size:1.05rem">Result</h2>
+          <div class="muted num" style="font-size:12px;margin-top:2px" id="resultMeta">Ready to scan</div>
         </div>
         <details class="actions-menu">
           <summary>Actions ▾</summary>
@@ -734,14 +770,37 @@ INDEX_HTML = r"""<!doctype html>
           </div>
         </div>
 
-        <div style="min-width:0">
-          <div class="row" style="gap:var(--space-2)">
+        <div class="verdict-copy">
+          <div class="row" style="gap:8px">
             <span class="pill" id="verdictPill">SAFE</span>
             <span class="pill" id="trustPill">SkillTrust A+</span>
-            <span class="muted num" style="font-size:var(--text-xs)" id="findingSummary">0 findings</span>
+            <span class="muted num" style="font-size:12px" id="findingSummary">0 findings</span>
           </div>
+          <p class="verdict-takeaway" id="verdictTakeaway">No risky patterns detected.</p>
         </div>
       </div>
+
+      <details class="disclosure" id="findingsDisclosure">
+        <summary id="findingsToggleLabel">View findings</summary>
+        <div class="disclosure-body">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Rule</th>
+                  <th scope="col">Category</th>
+                  <th scope="col">Pts</th>
+                  <th scope="col">Location</th>
+                  <th scope="col">Evidence</th>
+                </tr>
+              </thead>
+              <tbody id="findingsBody">
+                <tr><td colspan="5" class="empty-state">No findings yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </details>
 
       <details class="disclosure">
         <summary>SkillTrust criteria breakdown</summary>
@@ -750,23 +809,6 @@ INDEX_HTML = r"""<!doctype html>
           <div class="checks-row" id="trustChecksRow"></div>
         </div>
       </details>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Rule</th>
-              <th scope="col">Category</th>
-              <th scope="col">Points</th>
-              <th scope="col">Location</th>
-              <th scope="col">Finding &amp; evidence</th>
-            </tr>
-          </thead>
-          <tbody id="findingsBody">
-            <tr><td colspan="5" class="empty-state">Choose a folder or quick-pick chip above to run a static scan.</td></tr>
-          </tbody>
-        </table>
-      </div>
     </div>
   </section>
 
@@ -782,7 +824,7 @@ INDEX_HTML = r"""<!doctype html>
 
     <div class="kpis" id="benchKpis"></div>
 
-    <div class="two-col">
+    <div class="stack">
       <div class="panel">
         <h3 style="margin-bottom:var(--space-3)">Confusion matrix</h3>
         <div class="matrix" id="confMatrix"></div>
@@ -1284,6 +1326,19 @@ function renderScan(res, sarif){
   tPill.className = `pill ${gradeClass(st.grade)}`;
 
   document.getElementById("findingSummary").textContent = `${res.findings.length} finding(s)`;
+  const cats = [...new Set(res.findings.map(f => f.category))];
+  const takeawayEl = document.getElementById("verdictTakeaway");
+  const toggleEl = document.getElementById("findingsToggleLabel");
+  if(takeawayEl){
+    takeawayEl.textContent = cats.length
+      ? `Detected: ${cats.join(", ")}. Expand below only if you want raw evidence.`
+      : "No risky patterns detected in scanned files.";
+  }
+  if(toggleEl){
+    toggleEl.textContent = res.findings.length
+      ? `View ${res.findings.length} finding${res.findings.length === 1 ? "" : "s"}`
+      : "No findings to inspect";
+  }
 
   document.getElementById("trustCriteriaGrid").innerHTML = `
     <div class="crit-cell"><span>Trust score</span><strong>${st.trust_score ?? 0} / 100</strong></div>
@@ -1318,7 +1373,7 @@ function renderScan(res, sarif){
       <td><code>${esc(f.rule_id || "")}</code></td>
       <td><span class="pill">${esc(f.category)}</span></td>
       <td class="num"><b>+${f.points}</b></td>
-      <td><code>${esc(f.file)}:${f.line}</code></td>
+      <td class="loc-cell"><code>${esc(f.file)}:${f.line}</code></td>
       <td>${esc(f.why)}<div class="ev">${esc(f.evidence)}</div></td>
     </tr>
   `).join("");
@@ -1427,8 +1482,8 @@ function renderBench(){
   `;
   document.getElementById("confMatrix").innerHTML = `
     <div class="mcell"><b style="color:var(--color-safe-fg)">${data.tp}</b><span>True positive</span></div>
-    <div class="mcell"><b style="color:var(--color-danger-fg)">${data.fp}</b><span>False positive</span></div>
-    <div class="mcell"><b style="color:var(--color-review-fg)">${data.fn}</b><span>False negative</span></div>
+    <div class="mcell"><b style="color:${data.fp>0?'var(--color-danger-fg)':'var(--color-text-muted)'}">${data.fp}</b><span>False positive</span></div>
+    <div class="mcell"><b style="color:${data.fn>0?'var(--color-review-fg)':'var(--color-text-muted)'}">${data.fn}</b><span>False negative</span></div>
     <div class="mcell"><b style="color:var(--color-safe-fg)">${data.tn}</b><span>True negative</span></div>
   `;
   const gf = document.getElementById("groupFilter").value;
@@ -1854,14 +1909,14 @@ async function loadMutations(){
     overall.textContent = `${data.total_detected}/${data.total_trials} (${(data.overall_recall*100).toFixed(1)}%, CI ${(ci[0]*100).toFixed(1)}–${(ci[1]*100).toFixed(1)}%)`;
     body.innerHTML = data.results.map(row => {
       const rci = row.ci95 || [0, 0];
-      const rules = (row.top_rules || []).map(([id, c]) => `<code>${esc(id)}</code>&times;${c}`).join(" ") || "—";
+      const rules = (row.top_rules || []).map(([id, c]) => `<span class="rule-chip">${esc(id)} &times;${c}</span>`).join("") || "—";
       const cls = row.recall >= 0.8 ? "var(--color-safe-fg)" : row.recall > 0 ? "var(--color-review-fg)" : "var(--color-danger-fg)";
       return `<tr>
         <td><code>${esc(row.technique)}</code></td>
         <td class="num">${row.detected}/${row.total}</td>
         <td class="num" style="color:${cls};font-weight:650">${(row.recall*100).toFixed(1)}%</td>
-        <td>[${(rci[0]*100).toFixed(1)}%, ${(rci[1]*100).toFixed(1)}%]</td>
-        <td>${rules}</td>
+        <td class="ci-cell">[${(rci[0]*100).toFixed(1)}%, ${(rci[1]*100).toFixed(1)}%]</td>
+        <td><div class="rule-chips">${rules}</div></td>
       </tr>`;
     }).join("");
   }catch(e){
@@ -1890,6 +1945,11 @@ async function init(){
   await Promise.all([loadCorpus(), loadMutations(), loadOpenApi(), loadEvents(), scanFolder("examples/risky-skill", false)]);
   if(requestedTab === "api") await probeEndpoint("/api/health");
 }
+document.getElementById("cmdkBtn")?.addEventListener("click", () => {
+  const active = document.querySelector('section[role="tabpanel"]:not(.hidden) input[type="text"], #folderInput');
+  if(active){ active.focus(); active.select?.(); }
+});
+
 document.addEventListener("keydown", e => {
   if((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k"){
     e.preventDefault();
