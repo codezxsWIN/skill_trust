@@ -44,7 +44,7 @@ class TestSkillGuardWebApp(unittest.TestCase):
         self.assertEqual(status, 200)
         tabs = re.findall(r'role="tab"[^>]*data-tab="([^"]+)"', html)
         panels = re.findall(r'id="panel-([^"]+)"[^>]*role="tabpanel"', html)
-        expected = ["scanner", "llm", "rules", "benchmarks", "leaderboard", "competitors", "threats", "events", "api"]
+        expected = ["scanner", "benchmarks", "leaderboard", "llm", "rules", "competitors", "threats", "events", "api"]
         self.assertEqual(tabs, expected)
         self.assertEqual(set(panels), set(expected))
 
