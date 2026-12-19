@@ -24,7 +24,9 @@ import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlparse
+from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -253,6 +255,68 @@ def _scan_uploaded_files(files_list: list) -> dict:
         result = scan_folder(root)
         result["folder"] = f"<upload:{label_name}>" if len(files_list) == 1 else f"<upload:{len(files_list)} files>"
         return result
+
+
+
+ALLOWED_FETCH_HOSTS = {"github.com", "raw.githubusercontent.com"}
+
+
+def _github_to_raw_candidates(url: str) -> list[str]:
+    parsed = urlparse(url.strip())
+    if parsed.scheme != "https" or parsed.hostname not in ALLOWED_FETCH_HOSTS:
+        raise ValueError("Only https://github.com/... or https://raw.githubusercontent.com/... URLs are allowed.")
+    if parsed.hostname == "raw.githubusercontent.com":
+        return [url.strip()]
+    parts = [p for p in parsed.path.strip("/").split("/") if p]
+    if len(parts) < 2:
+        raise ValueError("Provide a GitHub repo or file URL (e.g. https://github.com/owner/repo).")
+    owner, repo = parts[0], parts[1]
+    # Blob URL: /owner/repo/blob/<branch>/<path...>
+    if len(parts) >= 5 and parts[2] == "blob":
+        branch = parts[3]
+        sub = "/".join(parts[4:])
+        return [f"https://raw.githubusercontent.com/{owner}/{repo}/{branch}/{sub}"]
+    # Tree URL: /owner/repo/tree/<branch>/<dir...>
+    if len(parts) >= 5 and parts[2] == "tree":
+        branch = parts[3]
+        sub = "/".join(parts[4:])
+        return [f"https://raw.githubusercontent.com/{owner}/{repo}/{branch}/{sub}/SKILL.md"]
+    # Repo root: try main then master SKILL.md
+    return [
+        f"https://raw.githubusercontent.com/{owner}/{repo}/main/SKILL.md",
+        f"https://raw.githubusercontent.com/{owner}/{repo}/master/SKILL.md",
+    ]
+
+
+def _scan_github_url(url: str) -> dict:
+    candidates = _github_to_raw_candidates(url)
+    last_err = "Could not fetch SKILL.md from URL."
+    for raw_url in candidates:
+        try:
+            req = Request(raw_url, headers={"User-Agent": f"SkillGuard/{VERSION}"})
+            with urlopen(req, timeout=10) as resp:
+                data = resp.read(2_000_001)
+            if len(data) > 2_000_000:
+                raise ValueError("Remote file exceeds 2 MB safe scan limit.")
+            text_body = data.decode("utf-8", errors="replace")
+            filename = Path(urlparse(raw_url).path).name or "SKILL.md"
+            findings = scan_text(text_body, rel_file=filename, is_python=filename.lower().endswith(".py"))
+            score, verdict = score_findings(findings)
+            return {
+                "scanner": "SkillGuard",
+                "version": VERSION,
+                "folder": raw_url,
+                "files_scanned": 1,
+                "risk_score": score,
+                "verdict": verdict,
+                "skill_trust": skill_trust(score, findings),
+                "findings": findings,
+            }
+        except HTTPError as exc:
+            last_err = f"HTTP {exc.code} fetching {raw_url}"
+        except URLError as exc:
+            last_err = f"Network error fetching {raw_url}: {exc.reason}"
+    raise ValueError(last_err)
 
 
 INDEX_HTML = r"""<!doctype html>
@@ -761,7 +825,7 @@ INDEX_HTML = r"""<!doctype html>
     </nav>
     <div class="top-right">
       <span class="status-pill">STATIC · 0 EXEC</span>
-      <button type="button" class="pink-cta" onclick="document.getElementById('scanFolderBtn').click()">Run Scan</button>
+      <button type="button" class="pink-cta" id="topRunScanBtn">Run Scan</button>
     </div>
     <span class="hidden" id="corpusBadge"></span>
   </header>
@@ -800,19 +864,26 @@ INDEX_HTML = r"""<!doctype html>
           </div>
           <div class="ts-body" id="quickPicks"></div>
         </div>
+
+        <div class="ts-win">
+          <div class="ts-titlebar">
+            <span>RECENT SCANS</span>
+            <span id="recentCount">0</span>
+          </div>
+          <div class="ts-body" id="recentScans"><div class="muted" style="font-size:11.5px">Your scans appear here.</div></div>
+        </div>
       </aside>
 
       <!-- Right Main: Command Bar + n8n Workflow Canvas + typesafe.ai Findings Window -->
       <div class="stack" id="verdictHero">
-        <div class="cmd-strip" id="folderModeBox">
+        <!-- Always-visible mode switcher + Export actions -->
+        <div class="row between" style="margin-bottom:8px">
           <div class="mode-seg" role="group" aria-label="Scan input mode">
-            <button type="button" class="active" id="modeFolderBtn">Folder</button>
-            <button type="button" id="modeUploadBtn">Upload</button>
+            <button type="button" class="active" id="modeUploadBtn">Upload</button>
+            <button type="button" id="modeUrlBtn">GitHub URL</button>
             <button type="button" id="modeTextBtn">Paste</button>
+            <button type="button" id="modeFolderBtn">Folder</button>
           </div>
-          <label for="folderInput" class="sr-only">Skill folder path</label>
-          <input type="text" class="wb-input" id="folderInput" value="examples/risky-skill" placeholder="examples/risky-skill" autocomplete="off">
-          <button type="button" class="pink-cta" id="scanFolderBtn">Scan</button>
           <details class="actions-menu">
             <summary>Export ▾</summary>
             <div class="actions-popover">
@@ -824,14 +895,14 @@ INDEX_HTML = r"""<!doctype html>
           </details>
         </div>
 
-        <div class="hidden" id="uploadModeBox" style="background:#111114;border:1px dashed var(--line-strong);border-radius:2px;padding:16px">
+        <!-- Mode 1: Upload (.skill, .zip, SKILL.md, folder) — default active -->
+        <div id="uploadModeBox" style="background:#111114;border:1px dashed var(--line-strong);border-radius:2px;padding:14px 16px">
           <div class="row between">
             <div>
-              <div style="font-family:var(--font-mono);font-size:12px;color:var(--text)">UPLOAD SKILL PACK OR FILE</div>
-              <div class="muted" style="font-size:12px;margin-top:2px">Accepts <code>SKILL.md</code>, <code>.skill</code>, <code>.zip</code>, scripts, or a full skill folder. Read-only; never executed.</div>
+              <div style="font-family:var(--font-mono);font-size:12px;color:var(--text)">DROP OR UPLOAD SKILL PACK</div>
+              <div class="muted" style="font-size:12px;margin-top:2px">Accepts <code>SKILL.md</code>, <code>.skill</code>, <code>.zip</code>, scripts, or a full folder. Static &amp; read-only.</div>
             </div>
             <div class="row">
-              <button type="button" class="btn secondary sm" id="backFolderFromUploadBtn">← Folder</button>
               <label class="btn sm" style="cursor:pointer;color:#09090b;background:#ececf0;border-color:#ececf0">
                 Choose files (.skill / SKILL.md)
                 <input type="file" id="uploadFileInput" multiple accept=".skill,.zip,.md,.py,.sh,.js,.ts,.json,.yaml,.yml,.txt" style="display:none">
@@ -842,18 +913,32 @@ INDEX_HTML = r"""<!doctype html>
               </label>
             </div>
           </div>
-          <div id="uploadStatus" class="muted" style="font-family:var(--font-mono);font-size:11.5px;margin-top:10px">Or drag &amp; drop a <code>.skill</code>, <code>.zip</code>, or <code>SKILL.md</code> anywhere on this panel.</div>
+          <div id="uploadStatus" class="muted" style="font-family:var(--font-mono);font-size:11.5px;margin-top:8px">Drag and drop any <code>.skill</code>, <code>.zip</code>, or <code>SKILL.md</code> anywhere on this page.</div>
         </div>
 
+        <!-- Mode 2: GitHub URL -->
+        <div class="cmd-strip hidden" id="urlModeBox" style="margin-bottom:0">
+          <label for="urlInput" class="sr-only">GitHub repository or SKILL.md URL</label>
+          <input type="url" class="wb-input" id="urlInput" placeholder="https://github.com/owner/repo or https://github.com/.../blob/main/SKILL.md" autocomplete="off">
+          <button type="button" class="pink-cta" id="scanUrlBtn">Scan URL</button>
+        </div>
+
+        <!-- Mode 3: Paste raw text -->
         <div class="hidden" id="textModeBox" style="background:#111114;border:1px solid var(--line);border-radius:2px;padding:12px">
           <div class="row" style="margin-bottom:8px">
-            <button type="button" class="btn secondary sm" id="backFolderBtn">← Folder</button>
             <label for="pasteFilename" class="sr-only">Virtual filename</label>
             <input type="text" id="pasteFilename" value="SKILL.md" style="max-width:220px">
-            <button type="button" class="pink-cta" id="scanTextBtn">Scan</button>
+            <button type="button" class="pink-cta" id="scanTextBtn">Scan text</button>
           </div>
           <label for="pasteInput" class="sr-only">Untrusted SKILL.md or script text</label>
-          <textarea id="pasteInput" placeholder="Paste SKILL.md or helper code..."></textarea>
+          <textarea id="pasteInput" placeholder="Paste SKILL.md or helper code to scan..."></textarea>
+        </div>
+
+        <!-- Mode 4: Local Folder path -->
+        <div class="cmd-strip hidden" id="folderModeBox" style="margin-bottom:0">
+          <label for="folderInput" class="sr-only">Skill folder path</label>
+          <input type="text" class="wb-input" id="folderInput" value="examples/risky-skill" placeholder="examples/risky-skill" autocomplete="off">
+          <button type="button" class="pink-cta" id="scanFolderBtn">Scan folder</button>
         </div>
 
         <div id="scanError" class="notice error hidden" role="alert"></div>
@@ -1373,18 +1458,81 @@ tabButtons.forEach((btn, idx) => {
 });
 
 /* Scanner mode switch */
+state.scanMode = "upload";
+state.recentScans = [];
+
 function setScanMode(mode){
-  document.getElementById("modeFolderBtn").classList.toggle("active", mode === "folder");
+  state.scanMode = mode;
   document.getElementById("modeUploadBtn")?.classList.toggle("active", mode === "upload");
-  document.getElementById("modeTextBtn").classList.toggle("active", mode === "text");
-  document.getElementById("folderModeBox").classList.toggle("hidden", mode !== "folder");
+  document.getElementById("modeUrlBtn")?.classList.toggle("active", mode === "url");
+  document.getElementById("modeTextBtn")?.classList.toggle("active", mode === "text");
+  document.getElementById("modeFolderBtn")?.classList.toggle("active", mode === "folder");
   document.getElementById("uploadModeBox")?.classList.toggle("hidden", mode !== "upload");
-  document.getElementById("textModeBox").classList.toggle("hidden", mode !== "text");
+  document.getElementById("urlModeBox")?.classList.toggle("hidden", mode !== "url");
+  document.getElementById("textModeBox")?.classList.toggle("hidden", mode !== "text");
+  document.getElementById("folderModeBox")?.classList.toggle("hidden", mode !== "folder");
 }
-document.getElementById("modeFolderBtn").onclick = () => setScanMode("folder");
 document.getElementById("modeUploadBtn").onclick = () => setScanMode("upload");
+document.getElementById("modeUrlBtn").onclick = () => setScanMode("url");
 document.getElementById("modeTextBtn").onclick = () => setScanMode("text");
-document.getElementById("backFolderFromUploadBtn")?.addEventListener("click", () => setScanMode("folder"));
+document.getElementById("modeFolderBtn").onclick = () => setScanMode("folder");
+
+async function scanGitHubUrl(){
+  const input = document.getElementById("urlInput");
+  const btn = document.getElementById("scanUrlBtn");
+  const url = (input?.value || "").trim();
+  if(!url){ showScanError("Enter a GitHub URL to scan."); return; }
+  btn.disabled = true;
+  btn.textContent = "Fetching...";
+  try{
+    const r = await fetch("/api/scan-url", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({url})
+    });
+    const data = await r.json();
+    if(!r.ok){ showScanError(data.error || "URL scan failed."); return; }
+    renderScan(data.result, data.sarif);
+  }catch(e){
+    showScanError("URL scan failed: " + e.message);
+  }finally{
+    btn.disabled = false;
+    btn.textContent = "Scan URL";
+  }
+}
+document.getElementById("scanUrlBtn")?.addEventListener("click", scanGitHubUrl);
+document.getElementById("urlInput")?.addEventListener("keydown", e => {
+  if(e.key === "Enter"){ e.preventDefault(); scanGitHubUrl(); }
+});
+document.getElementById("topRunScanBtn")?.addEventListener("click", () => {
+  switchTab("scanner");
+  if(state.scanMode === "url") scanGitHubUrl();
+  else if(state.scanMode === "text") document.getElementById("scanTextBtn").click();
+  else if(state.scanMode === "folder") document.getElementById("scanFolderBtn").click();
+  else document.getElementById("uploadFileInput").click();
+});
+
+function recordRecentScan(res, sarif){
+  const label = relPathOnly(res.folder);
+  state.recentScans = state.recentScans.filter(x => x.label !== label);
+  state.recentScans.unshift({label, res, sarif});
+  state.recentScans = state.recentScans.slice(0, 8);
+  const rc = document.getElementById("recentCount");
+  if(rc) rc.textContent = String(state.recentScans.length);
+  const box = document.getElementById("recentScans");
+  if(box){
+    box.innerHTML = `<div class="sample-list">${state.recentScans.map((item, i) => `
+      <button type="button" class="sample-item" data-ridx="${i}" title="${esc(item.label)}">
+        ${esc(item.label)} (${item.res.risk_score})
+      </button>`).join("")}</div>`;
+    box.querySelectorAll("[data-ridx]").forEach(btn => {
+      btn.onclick = () => {
+        const it = state.recentScans[Number(btn.dataset.ridx)];
+        if(it) renderScan(it.res, it.sarif);
+      };
+    });
+  }
+}
 
 function fileToBase64(file){
   return new Promise((resolve, reject) => {
@@ -1685,6 +1833,7 @@ function renderScan(res, sarif){
   });
   state.activeCatFilter = null;
   wireDynamicScanner();
+  recordRecentScan(res, sarif);
   announce(`Scan complete: risk ${score}, ${res.verdict}, ${res.findings.length} findings.`);
 }
 
@@ -2645,6 +2794,17 @@ class Handler(BaseHTTPRequestHandler):
                 data = self._read_json()
                 try:
                     result = _scan_uploaded_files(data.get("files") or [])
+                except ValueError as exc:
+                    return self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return self._send_json({"result": result, "sarif": to_sarif(result)})
+
+            elif path == "/api/scan-url":
+                data = self._read_json()
+                url = (data.get("url") or "").strip()
+                if not url:
+                    return self._send_json({"error": "Provide a GitHub URL."}, HTTPStatus.BAD_REQUEST)
+                try:
+                    result = _scan_github_url(url)
                 except ValueError as exc:
                     return self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
                 return self._send_json({"result": result, "sarif": to_sarif(result)})

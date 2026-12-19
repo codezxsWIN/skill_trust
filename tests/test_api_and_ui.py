@@ -120,6 +120,11 @@ class TestSkillGuardWebApp(unittest.TestCase):
         self.assertGreaterEqual(res2["result"]["risk_score"], 25)
         self.assertEqual(res2["result"]["files_scanned"], 1)
 
+        # 3. GitHub URL endpoint rejects non-GitHub / private hosts (SSRF guard)
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            self._req("/api/scan-url", "POST", {"url": "http://127.0.0.1:8765/api/health"})
+        self.assertEqual(ctx.exception.code, 400)
+
 
 if __name__ == "__main__":
     unittest.main()
