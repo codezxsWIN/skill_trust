@@ -780,9 +780,265 @@ INDEX_HTML = r"""<!doctype html>
   .filter-pill:hover{border-color:var(--flag-orange)}
   .drop-active{outline:1.5px dashed var(--flag-orange) !important;outline-offset:-4px}
   @media(prefers-reduced-motion:reduce){.dag-flow-hit{animation:none !important}}
+
+  /* === MINECRAFT + MEDIEVAL SCRIPT THEME (toggleable via body.theme-medieval) === */
+  body.theme-medieval{
+    --bg:#181613;
+    --surface:#231f1a;
+    --surface-2:#2c261f;
+    --line:#4a4033;
+    --line-strong:#6b5c47;
+    --text:#f3e9d2;
+    --muted:#b8aa8f;
+    --gold:#e5b94c;
+    --emerald:#46d178;
+    --redstone:#eb4435;
+    --enchant:#b180ff;
+    --flag-orange:#eb4435;
+
+    background-color:#171512;
+    background-image:
+      linear-gradient(rgba(229,185,76,0.03) 2px, transparent 2px),
+      linear-gradient(90deg, rgba(229,185,76,0.03) 2px, transparent 2px),
+      radial-gradient(ellipse 70% 45% at 50% 0%, rgba(177,128,255,0.08), transparent 65%);
+    background-size:32px 32px, 32px 32px, 100% 100%;
+    font-family:"Palatino Linotype","Book Antiqua",Georgia,serif;
+  }
+
+  body.theme-medieval .topbar-wrap{
+    background:#1a1713;
+    border-bottom:3px solid #3c3429;
+    box-shadow:0 3px 0 #0d0b09;
+  }
+  body.theme-medieval .brand-name{
+    font-family:"Palatino Linotype","Book Antiqua",Georgia,serif;
+    font-size:17px;letter-spacing:0.06em;color:var(--gold);
+    text-shadow:2px 2px 0 #0b0907;
+  }
+  body.theme-medieval .brand-nodes i{
+    border-radius:0;border-color:var(--gold);
+  }
+  body.theme-medieval .brand-nodes i:nth-child(2){background:var(--emerald)}
+
+  /* Minecraft 3D pixel-bevel stone/oak blocks */
+  body.theme-medieval .ts-win,
+  body.theme-medieval .panel,
+  body.theme-medieval .kpi-card,
+  body.theme-medieval .n8n-canvas{
+    border-radius:0 !important;
+    background:#231f19;
+    border:2px solid #0e0c0a;
+    box-shadow:
+      inset 2px 2px 0 #4a4033,
+      inset -2px -2px 0 #14110d,
+      0 4px 0 #0c0a08;
+  }
+  body.theme-medieval .n8n-canvas{
+    background-color:#1c1914;
+    background-image:radial-gradient(#3d352a 1.4px, transparent 1.4px);
+    background-size:16px 16px;
+  }
+  body.theme-medieval .ts-titlebar{
+    background:#171410;
+    border-bottom:2px solid #3d3428;
+    color:var(--gold);
+    font-family:var(--font-mono);
+    letter-spacing:0.12em;
+    text-shadow:1px 1px 0 #090806;
+  }
+
+  /* Enchanted medieval scroll upload box */
+  body.theme-medieval #uploadModeBox{
+    background:linear-gradient(135deg, #29221a 0%, #211c16 55%, #261d2b 100%) !important;
+    border:2px solid var(--gold) !important;
+    border-radius:0 !important;
+    box-shadow:
+      inset 2px 2px 0 rgba(229,185,76,0.28),
+      inset -2px -2px 0 #120f0b,
+      0 0 18px rgba(177,128,255,0.16);
+    position:relative;
+  }
+  body.theme-medieval #uploadModeBox::before{
+    content:"✦";
+    position:absolute;top:8px;right:12px;color:var(--enchant);
+    font-size:13px;opacity:0.85;
+  }
+
+  /* Blocky Minecraft raised buttons */
+  body.theme-medieval .pink-cta,
+  body.theme-medieval .btn{
+    border-radius:0 !important;
+    background:#3d3529 !important;
+    color:var(--gold) !important;
+    border:2px solid #0e0c0a !important;
+    box-shadow:inset 2px 2px 0 #665845, inset -2px -2px 0 #1f1a14;
+    font-family:var(--font-mono);
+    text-shadow:1px 1px 0 #0e0c0a;
+    transition:transform 80ms ease,background-color 120ms ease;
+  }
+  body.theme-medieval .pink-cta:hover,
+  body.theme-medieval .btn:hover{
+    background:#4d4334 !important;color:#fff4d2 !important;
+  }
+  body.theme-medieval .pink-cta:active,
+  body.theme-medieval .btn:active{
+    transform:translateY(2px);
+    box-shadow:inset 2px 2px 0 #1f1a14, inset -2px -2px 0 #665845;
+  }
+
+  body.theme-medieval .tab-btn,
+  body.theme-medieval .sample-item,
+  body.theme-medieval .mode-seg button,
+  body.theme-medieval .seg button{
+    border-radius:0 !important;
+    font-family:var(--font-mono);
+  }
+  body.theme-medieval .tab-btn[aria-selected="true"],
+  body.theme-medieval .mode-seg button.active,
+  body.theme-medieval .seg button.active{
+    background:#352e24 !important;
+    color:var(--gold) !important;
+    border-bottom:2px solid var(--gold) !important;
+  }
+  body.theme-medieval .sample-item{
+    background:#1b1813;border:1px solid #352e24;color:var(--muted);
+  }
+  body.theme-medieval .sample-item.active{
+    background:#332b21 !important;color:var(--gold) !important;
+    border-color:var(--gold) !important;border-left:3px solid var(--gold) !important;
+  }
+
+  /* Medieval DAG nodes (oak & iron tiles) */
+  body.theme-medieval .n8n-node{
+    border-radius:0 !important;
+    background:#2a241c !important;
+    border:2px solid #594c3a !important;
+    box-shadow:inset 2px 2px 0 #473d2f, inset -2px -2px 0 #16130e;
+  }
+  body.theme-medieval .n8n-node.passed{border-color:var(--emerald) !important}
+  body.theme-medieval .n8n-node.flagged{border-color:var(--redstone) !important;box-shadow:inset 2px 2px 0 rgba(235,68,53,0.35), 0 0 12px rgba(235,68,53,0.25)}
+  body.theme-medieval .sticky-note{
+    border-radius:0 !important;background:#29231b !important;
+    border:2px solid #4a4033 !important;
+    box-shadow:inset 1px 1px 0 #5e5140;
+  }
+  body.theme-medieval .sticky-head{
+    background:#1a1611 !important;color:var(--gold) !important;border-bottom:1px solid #3d3428;
+  }
+  body.theme-medieval .sweep-row{
+    border-radius:0;background:#1b1813;border:1px solid #3d3428;
+  }
+  body.theme-medieval .sweep-row.is-flag{
+    border-color:var(--redstone);background:rgba(235,68,53,0.14);
+  }
+  body.theme-medieval .score-num{
+    color:var(--gold);text-shadow:2px 2px 0 #0d0b08;
+  }
+  body.theme-medieval .verdict-badge.danger{
+    border-radius:0;border-color:var(--redstone);color:#ff867c;background:rgba(235,68,53,0.16);
+  }
+  body.theme-medieval .verdict-badge.safe{
+    border-radius:0;border-color:var(--emerald);color:var(--emerald);background:rgba(70,209,120,0.14);
+  }
+  body.theme-medieval input[type=text],
+  body.theme-medieval input[type=url],
+  body.theme-medieval textarea,
+  body.theme-medieval select{
+    border-radius:0 !important;background:#16130f !important;border:2px solid #3d3428 !important;color:var(--text) !important;
+  }
+  body.theme-medieval input:focus,
+  body.theme-medieval textarea:focus{
+    border-color:var(--gold) !important;
+  }
+
+  .theme-toggle-btn{
+    appearance:none;background:#1b1b22;border:1px solid var(--line-strong);
+    color:var(--text);font-family:var(--font-mono);font-size:11px;letter-spacing:0.06em;
+    padding:5px 10px;cursor:pointer;white-space:nowrap;
+  }
+  body.theme-medieval .theme-toggle-btn{
+    background:#332b20;border:2px solid #0e0c0a;color:var(--gold);
+    box-shadow:inset 1px 1px 0 #5e5140, inset -1px -1px 0 #17140f;
+  }
+
+  /* === PRE-LOAD MINECRAFT MEDIEVAL SCROLL GATE === */
+  #entryGate{
+    position:fixed;inset:0;z-index:160;
+    background-color:#151310;
+    background-image:
+      linear-gradient(rgba(229,185,76,0.035) 2px, transparent 2px),
+      linear-gradient(90deg, rgba(229,185,76,0.035) 2px, transparent 2px),
+      radial-gradient(ellipse 65% 50% at 50% 42%, rgba(177,128,255,0.12), transparent 70%);
+    background-size:32px 32px, 32px 32px, 100% 100%;
+    display:flex;align-items:center;justify-content:center;padding:24px;
+    transition:opacity 460ms var(--ease-veyven),visibility 460ms var(--ease-veyven);
+  }
+  #entryGate.dismissed{opacity:0;visibility:hidden;pointer-events:none}
+  .scroll-card{
+    width:100%;max-width:600px;
+    background:linear-gradient(180deg, #2b241b 0%, #211c15 100%);
+    border:3px solid #0d0b08;
+    box-shadow:
+      inset 3px 3px 0 #574a38,
+      inset -3px -3px 0 #14110c,
+      0 22px 60px rgba(0,0,0,0.8);
+    padding:28px 30px;text-align:center;position:relative;
+  }
+  .scroll-card::before,.scroll-card::after{
+    content:"✦";position:absolute;top:12px;color:#b180ff;font-size:14px;
+  }
+  .scroll-card::before{left:14px}
+  .scroll-card::after{right:14px}
+  .scroll-crest{
+    font-family:var(--font-mono);font-size:11px;letter-spacing:0.22em;text-transform:uppercase;
+    color:#b8aa8f;margin-bottom:8px;
+  }
+  .scroll-title{
+    margin:0;font-family:"Palatino Linotype","Book Antiqua",Georgia,serif;
+    font-size:clamp(2rem,4.8vw,2.9rem);font-weight:700;letter-spacing:0.04em;
+    color:#e5b94c;text-shadow:3px 3px 0 #0d0b08;line-height:1.05;
+  }
+  .scroll-sub{
+    margin:10px auto 22px;max-width:44ch;font-size:14px;color:#d9ccb2;line-height:1.5;
+    font-family:"Palatino Linotype","Book Antiqua",Georgia,serif;font-style:italic;
+  }
+  .scroll-dropzone{
+    background:#191510;border:2px dashed #e5b94c;padding:22px 18px;margin-bottom:16px;
+    box-shadow:inset 2px 2px 0 #0d0b08, 0 0 22px rgba(177,128,255,0.14);
+    transition:border-color 140ms ease,background-color 140ms ease;
+  }
+  .scroll-dropzone.over{background:#241c2b;border-color:#b180ff}
+  .scroll-drop-title{
+    font-family:var(--font-mono);font-size:12px;letter-spacing:0.1em;text-transform:uppercase;
+    color:#f3e9d2;margin-bottom:6px;
+  }
+  .scroll-drop-hint{font-family:var(--font-mono);font-size:11px;color:#b8aa8f;margin-bottom:14px}
+  .mc-btn-row{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+  .mc-btn{
+    appearance:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    padding:9px 16px;background:#3e3528;color:#e5b94c;border:2px solid #0d0b08;border-radius:0;
+    box-shadow:inset 2px 2px 0 #6b5c47, inset -2px -2px 0 #1f1a13;
+    font-family:var(--font-mono);font-size:11.5px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;
+    text-shadow:1px 1px 0 #0d0b08;transition:transform 80ms ease,background-color 120ms ease;
+  }
+  .mc-btn:hover{background:#4f4333;color:#fff4d2}
+  .mc-btn:active{transform:translateY(2px);box-shadow:inset 2px 2px 0 #1f1a13, inset -2px -2px 0 #6b5c47}
+  .mc-btn.ghost{background:#241f18;color:#d9ccb2;box-shadow:inset 2px 2px 0 #453b2e, inset -2px -2px 0 #13100c}
+  .mc-btn.ghost:hover{color:#e5b94c}
+  .scroll-url-row{display:flex;gap:8px;margin-bottom:16px}
+  .scroll-url-row input{
+    flex:1;min-width:0;height:36px;background:#14110d;border:2px solid #3d3428;border-radius:0;
+    padding:0 10px;color:#f3e9d2;font-family:var(--font-mono);font-size:12px;
+  }
+  .scroll-url-row input:focus{border-color:#e5b94c;outline:none}
+  .scroll-foot{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+    padding-top:14px;border-top:1px solid #3d3428;
+    font-family:var(--font-mono);font-size:11px;color:#9b8e75;
+  }
 </style>
 </head>
-<body>
+<body class="theme-medieval">
 <a class="skip-link" href="#main-workspace">Skip to main workspace</a>
 <div id="liveAnnouncer" class="sr-only" aria-live="polite"></div>
 <div id="preloader" aria-hidden="true">
@@ -795,6 +1051,39 @@ INDEX_HTML = r"""<!doctype html>
   </svg>
   <div class="pre-rule"><div class="pre-rule-fill"></div></div>
   <div class="pre-label">SKILLGUARD // STATIC ENGINE</div>
+</div>
+<div id="entryGate" role="dialog" aria-modal="true" aria-label="Upload skill scroll to inspect">
+  <div class="scroll-card">
+    <div class="scroll-crest">⚔ Guild of Static Inspection · v3.1 ⚔</div>
+    <h2 class="scroll-title">SKILLGUARD</h2>
+    <p class="scroll-sub">Inspect the scroll before it casts. Upload an untrusted skill pack, paste a GitHub tome, or enter the workbench.</p>
+
+    <div class="scroll-dropzone" id="gateDropzone">
+      <div class="scroll-drop-title">Drop .skill / SKILL.md Scroll Here</div>
+      <div class="scroll-drop-hint">Read-only static rune inspection · zero code execution</div>
+      <div class="mc-btn-row">
+        <label class="mc-btn">
+          ⚔ Upload .skill / SKILL.md
+          <input type="file" id="gateFileInput" multiple accept=".skill,.zip,.md,.py,.sh,.js,.ts,.json,.yaml,.yml,.txt" style="display:none">
+        </label>
+        <label class="mc-btn ghost">
+          📁 Upload Folder
+          <input type="file" id="gateDirInput" webkitdirectory directory multiple style="display:none">
+        </label>
+      </div>
+    </div>
+
+    <div class="scroll-url-row">
+      <label for="gateUrlInput" class="sr-only">GitHub URL</label>
+      <input type="url" id="gateUrlInput" placeholder="https://github.com/owner/repo (optional)">
+      <button type="button" class="mc-btn" id="gateUrlBtn">Inspect URL</button>
+    </div>
+
+    <div class="scroll-foot">
+      <span>18 rules · AST + evasion checks</span>
+      <button type="button" class="mc-btn ghost" id="enterWorkbenchBtn">Enter Workbench →</button>
+    </div>
+  </div>
 </div>
 <canvas id="motionCanvas" aria-hidden="true"></canvas>
 <div class="hud-corner hud-bl">// SKILLGUARD STATIC · 0 EXEC</div>
@@ -825,6 +1114,7 @@ INDEX_HTML = r"""<!doctype html>
     </nav>
     <div class="top-right">
       <span class="status-pill">STATIC · 0 EXEC</span>
+      <button type="button" class="theme-toggle-btn" id="themeToggleBtn" title="Switch between Medieval Craft and Obsidian themes">⚔ MEDIEVAL</button>
       <button type="button" class="pink-cta" id="topRunScanBtn">Run Scan</button>
     </div>
     <span class="hidden" id="corpusBadge"></span>
@@ -899,7 +1189,7 @@ INDEX_HTML = r"""<!doctype html>
         <div id="uploadModeBox" style="background:#111114;border:1px dashed var(--line-strong);border-radius:2px;padding:14px 16px">
           <div class="row between">
             <div>
-              <div style="font-family:var(--font-mono);font-size:12px;color:var(--text)">DROP OR UPLOAD SKILL PACK</div>
+              <div id="uploadHeading" style="font-family:var(--font-mono);font-size:12px;color:var(--gold, var(--text))">⚔ DROP OR UPLOAD SKILL SCROLL (.SKILL / SKILL.MD)</div>
               <div class="muted" style="font-size:12px;margin-top:2px">Accepts <code>SKILL.md</code>, <code>.skill</code>, <code>.zip</code>, scripts, or a full folder. Static &amp; read-only.</div>
             </div>
             <div class="row">
@@ -2559,10 +2849,17 @@ document.querySelectorAll(".more-popover .tab-btn").forEach(btn => {
     ctx.font = '10px ui-monospace, Consolas, monospace';
     for(const p of proj){
       const alpha = Math.max(0.12, Math.min(0.45, p.s * 0.34));
-      ctx.fillStyle = `rgba(255,255,255,${alpha.toFixed(3)})`;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.label ? 2 : 1.3, 0, Math.PI * 2);
-      ctx.fill();
+      const isMed = document.body.classList.contains("theme-medieval");
+      if(isMed){
+        ctx.fillStyle = p.label ? `rgba(229,185,76,${(alpha*1.3).toFixed(3)})` : `rgba(177,128,255,${(alpha*0.95).toFixed(3)})`;
+        const sz = p.label ? 4 : 3;
+        ctx.fillRect(Math.round(p.x - sz/2), Math.round(p.y - sz/2), sz, sz);
+      }else{
+        ctx.fillStyle = `rgba(255,255,255,${alpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.label ? 2 : 1.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
       if(p.label){
         ctx.fillStyle = "rgba(154,154,165,0.45)";
         ctx.fillText(p.label, p.x + 6, p.y + 3);
@@ -2678,6 +2975,73 @@ if(scanPanel){
     }
   });
 }
+
+
+(function initThemeToggle(){
+  const btn = document.getElementById("themeToggleBtn");
+  const head = document.getElementById("uploadHeading");
+  function applyTheme(mode){
+    const isMed = mode !== "obsidian";
+    document.body.classList.toggle("theme-medieval", isMed);
+    if(btn) btn.textContent = isMed ? "⚔ MEDIEVAL" : "◆ OBSIDIAN";
+    if(head) head.textContent = isMed
+      ? "⚔ DROP OR UPLOAD SKILL SCROLL (.SKILL / SKILL.MD)"
+      : "DROP OR UPLOAD SKILL PACK (.SKILL / SKILL.MD)";
+    try{ localStorage.setItem("sg_theme", isMed ? "medieval" : "obsidian"); }catch(e){}
+  }
+  const saved = (() => { try{ return localStorage.getItem("sg_theme"); }catch(e){ return null; } })();
+  applyTheme(saved || "medieval");
+  btn?.addEventListener("click", () => {
+    const next = document.body.classList.contains("theme-medieval") ? "obsidian" : "medieval";
+    applyTheme(next);
+  });
+})();
+
+
+(function initEntryGate(){
+  const gate = document.getElementById("entryGate");
+  const dz = document.getElementById("gateDropzone");
+  if(!gate) return;
+  const dismiss = () => gate.classList.add("dismissed");
+
+  // Skip gate if user deep-linked to a specific tab (?tab=benchmarks etc.)
+  const reqTab = new URLSearchParams(window.location.search).get("tab");
+  if(reqTab && reqTab !== "scanner") dismiss();
+
+  document.getElementById("enterWorkbenchBtn")?.addEventListener("click", dismiss);
+
+  async function handleGateFiles(fileList){
+    if(!fileList || !fileList.length) return;
+    dismiss();
+    setScanMode("upload");
+    await scanUploadedFiles(fileList);
+  }
+  document.getElementById("gateFileInput")?.addEventListener("change", e => handleGateFiles(e.target.files));
+  document.getElementById("gateDirInput")?.addEventListener("change", e => handleGateFiles(e.target.files));
+
+  if(dz){
+    dz.addEventListener("dragover", e => { e.preventDefault(); dz.classList.add("over"); });
+    dz.addEventListener("dragleave", () => dz.classList.remove("over"));
+    dz.addEventListener("drop", e => {
+      e.preventDefault();
+      dz.classList.remove("over");
+      handleGateFiles(e.dataTransfer?.files);
+    });
+  }
+
+  async function handleGateUrl(){
+    const u = (document.getElementById("gateUrlInput")?.value || "").trim();
+    if(!u) return;
+    dismiss();
+    setScanMode("url");
+    document.getElementById("urlInput").value = u;
+    await scanGitHubUrl();
+  }
+  document.getElementById("gateUrlBtn")?.addEventListener("click", handleGateUrl);
+  document.getElementById("gateUrlInput")?.addEventListener("keydown", e => {
+    if(e.key === "Enter"){ e.preventDefault(); handleGateUrl(); }
+  });
+})();
 
 init();
 </script>
