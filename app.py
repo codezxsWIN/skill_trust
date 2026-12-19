@@ -370,7 +370,22 @@ def _offline_chat_reply(question: str, scan_result: dict) -> str:
     )
 
 
-def _chat_about_scan(question: str, scan_result: dict, model: str = "") -> dict:
+def _read_dotenv() -> dict:
+    vals = {}
+    env_file = ROOT / ".env"
+    if not env_file.is_file():
+        return vals
+    for raw in env_file.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        vals[k.strip()] = v.strip().strip('"').strip("'")
+    return vals
+
+
+def _chat_about_scan(question: str, scan_result: dict, model: str = "", groq_key: str = "") -> dict:
+    dotenv = _read_dotenv()
     question = (question or "").strip()
     if not question:
         raise ValueError("Ask a question first.")
@@ -391,6 +406,42 @@ def _chat_about_scan(question: str, scan_result: dict, model: str = "") -> dict:
         f"Findings:\n" + ("\n".join(compact_findings) if compact_findings else "None") + "\n\n"
         f"User question: {question}"
     )
+
+    # 0. Try Groq first if GROQ_API_KEY (session, env, or .env) is provided (blazing-fast small model)
+    g_key = (groq_key or os.environ.get("GROQ_API_KEY", "") or dotenv.get("GROQ_API_KEY", "")).strip()
+    if g_key:
+        g_model = model or os.environ.get("GROQ_MODEL", "") or dotenv.get("GROQ_MODEL", "") or "llama-3.1-8b-instant"
+        try:
+            body = json.dumps({
+                "model": g_model,
+                "messages": [
+                    {"role": "system", "content": sys_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+                "temperature": 0.3,
+                "max_tokens": 220,
+            }).encode("utf-8")
+            req = Request(
+                "https://api.groq.com/openai/v1/chat/completions",
+                data=body,
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": f"Bearer {g_key}",
+                    "User-Agent": f"SkillGuard/{VERSION}",
+                },
+                method="POST",
+            )
+            with urlopen(req, timeout=12) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            reply = data["choices"][0]["message"]["content"].strip()
+            return {"mode": "llm", "provider": "groq", "model": g_model, "reply": reply}
+        except Exception as exc:
+            return {
+                "mode": "offline",
+                "provider": "groq-fallback",
+                "model": g_model,
+                "reply": _offline_chat_reply(question, scan_result) + f" (Groq error: {exc})",
+            }
 
     # 1. Try OpenAI-compatible API if OPENAI_API_KEY is configured
     api_key = os.environ.get("OPENAI_API_KEY", "").strip()
@@ -1742,6 +1793,12 @@ INDEX_HTML = r"""<!doctype html>
               <div class="chat-prompts">
                 <button type="button" class="chat-chip" data-ask="Is this safe to install?">Is it safe?</button>
                 <button type="button" class="chat-chip" data-ask="What is the worst line and how do I fix it?">Worst line?</button>
+                <button type="button" class="chat-chip" id="groqKeyToggleBtn" title="Connect Groq API key (llama-3.1-8b-instant)">⚡ Groq key</button>
+              </div>
+              <div class="mini-chat-row hidden" id="groqKeyBox">
+                <label for="groqKeyInput" class="sr-only">Groq API Key (session only)</label>
+                <input type="password" id="groqKeyInput" placeholder="gsk_... (kept in browser session only)" autocomplete="off">
+                <button type="button" class="btn secondary sm" id="groqKeySaveBtn">Save</button>
               </div>
               <div class="mini-chat-log hidden" id="miniChatLog" aria-live="polite"></div>
               <div class="mini-chat-row">
@@ -3816,11 +3873,11 @@ async function sendMiniChat(customQ){
     const r = await fetch("/api/chat", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({question: q, result: state.lastResult || {}})
+      body: JSON.stringify({question: q, result: state.lastResult || {}, groq_key: sessionStorage.getItem("sg_groq_key") || ""})
     });
     const data = await r.json();
     const reply = data.reply || data.error || "Could not answer right now.";
-    const tag = data.mode === "llm" ? `${data.provider} · ${data.model}` : "local guide · start Ollama for live LLM";
+    const tag = data.mode === "llm" ? `${data.provider} · ${data.model}` : "local guide · add ⚡ Groq key for live LLM";
     log.innerHTML += `<div class="chat-msg bot">${esc(reply)}<span class="chat-meta">${esc(tag)}</span></div>`;
   }catch(e){
     log.innerHTML += `<div class="chat-msg bot">Chat error: ${esc(e.message)}</div>`;
@@ -3836,6 +3893,31 @@ document.getElementById("miniChatInput")?.addEventListener("keydown", e => {
 document.querySelectorAll(".chat-chip[data-ask]").forEach(b => {
   b.addEventListener("click", () => sendMiniChat(b.dataset.ask));
 });
+
+
+(function initGroqKey(){
+  const toggle = document.getElementById("groqKeyToggleBtn");
+  const box = document.getElementById("groqKeyBox");
+  const inp = document.getElementById("groqKeyInput");
+  const save = document.getElementById("groqKeySaveBtn");
+  const refreshLabel = () => {
+    const has = Boolean(sessionStorage.getItem("sg_groq_key"));
+    if(toggle) toggle.textContent = has ? "⚡ Groq ON" : "⚡ Groq key";
+  };
+  refreshLabel();
+  toggle?.addEventListener("click", () => {
+    box?.classList.toggle("hidden");
+    if(!box?.classList.contains("hidden")) inp?.focus();
+  });
+  save?.addEventListener("click", () => {
+    const k = (inp?.value || "").trim();
+    if(k) sessionStorage.setItem("sg_groq_key", k);
+    else sessionStorage.removeItem("sg_groq_key");
+    if(inp) inp.value = "";
+    box?.classList.add("hidden");
+    refreshLabel();
+  });
+})();
 
 init();
 </script>
@@ -3973,7 +4055,8 @@ class Handler(BaseHTTPRequestHandler):
                 scan_res = data.get("result") or {}
                 model = (data.get("model") or "").strip()
                 try:
-                    reply = _chat_about_scan(question, scan_res, model=model)
+                    groq_key = (data.get("groq_key") or "").strip()
+                    reply = _chat_about_scan(question, scan_res, model=model, groq_key=groq_key)
                 except ValueError as exc:
                     return self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
                 return self._send_json(reply)

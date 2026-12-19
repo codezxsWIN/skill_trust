@@ -5,5 +5,8 @@ ecosystem/corpus/repos/
 ecosystem/competitors/venv/
 ecosystem/competitors/repos/
 graphify-out/
+.env
+.env.local
+
 
 
