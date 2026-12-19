@@ -961,84 +961,98 @@ INDEX_HTML = r"""<!doctype html>
     box-shadow:inset 1px 1px 0 #5e5140, inset -1px -1px 0 #17140f;
   }
 
-  /* === PRE-LOAD MINECRAFT MEDIEVAL SCROLL GATE === */
+  /* === PRE-LOAD MINECRAFT PARCHMENT SCROLL GATE === */
   #entryGate{
     position:fixed;inset:0;z-index:160;
-    background-color:#151310;
-    background-image:
-      linear-gradient(rgba(229,185,76,0.035) 2px, transparent 2px),
-      linear-gradient(90deg, rgba(229,185,76,0.035) 2px, transparent 2px),
-      radial-gradient(ellipse 65% 50% at 50% 42%, rgba(177,128,255,0.12), transparent 70%);
-    background-size:32px 32px, 32px 32px, 100% 100%;
-    display:flex;align-items:center;justify-content:center;padding:24px;
-    transition:opacity 460ms var(--ease-veyven),visibility 460ms var(--ease-veyven);
+    background:
+      radial-gradient(ellipse 55% 65% at 50% 48%, rgba(58,41,24,0.88) 0%, rgba(24,17,11,0.96) 62%, #0c0907 100%);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:22px;padding:24px;
+    transition:opacity 440ms var(--ease-veyven),visibility 440ms var(--ease-veyven);
   }
   #entryGate.dismissed{opacity:0;visibility:hidden;pointer-events:none}
-  .scroll-card{
-    width:100%;max-width:600px;
-    background:linear-gradient(180deg, #2b241b 0%, #211c15 100%);
-    border:3px solid #0d0b08;
-    box-shadow:
-      inset 3px 3px 0 #574a38,
-      inset -3px -3px 0 #14110c,
-      0 22px 60px rgba(0,0,0,0.8);
-    padding:28px 30px;text-align:center;position:relative;
+
+  .mc-scroll-wrap{
+    position:relative;width:min(440px, 92vw);
+    filter:drop-shadow(0 26px 40px rgba(0,0,0,0.72));
+    transition:transform 220ms var(--ease-veyven);
   }
-  .scroll-card::before,.scroll-card::after{
-    content:"✦";position:absolute;top:12px;color:#b180ff;font-size:14px;
+  .mc-scroll-wrap.over{transform:scale(1.02)}
+  .mc-scroll-svg{
+    display:block;width:100%;height:auto;image-rendering:pixelated;
+    pointer-events:none;user-select:none;
   }
-  .scroll-card::before{left:14px}
-  .scroll-card::after{right:14px}
-  .scroll-crest{
-    font-family:var(--font-mono);font-size:11px;letter-spacing:0.22em;text-transform:uppercase;
-    color:#b8aa8f;margin-bottom:8px;
+
+  /* Crisp black pixel ink positioned cleanly inside the parchment body */
+  .mc-scroll-ink{
+    position:absolute;
+    top:6.5%;left:15.5%;right:17.5%;bottom:18%;
+    display:flex;flex-direction:column;justify-content:space-between;
+    color:#141210;
+    font-family:"Cascadia Mono","JetBrains Mono",ui-monospace,Consolas,monospace;
+    font-size:14.5px;line-height:1.42;letter-spacing:-0.01em;
+    text-align:left;
   }
-  .scroll-title{
-    margin:0;font-family:"Palatino Linotype","Book Antiqua",Georgia,serif;
-    font-size:clamp(2rem,4.8vw,2.9rem);font-weight:700;letter-spacing:0.04em;
-    color:#e5b94c;text-shadow:3px 3px 0 #0d0b08;line-height:1.05;
+  .mc-scroll-top{
+    text-align:right;font-size:13.5px;font-weight:700;color:#1a1612;
   }
-  .scroll-sub{
-    margin:10px auto 22px;max-width:44ch;font-size:14px;color:#d9ccb2;line-height:1.5;
-    font-family:"Palatino Linotype","Book Antiqua",Georgia,serif;font-style:italic;
+  .mc-scroll-rule{
+    border:0;border-top:2px dashed #1a1612;margin:6px 0 10px;opacity:0.9;
   }
-  .scroll-dropzone{
-    background:#191510;border:2px dashed #e5b94c;padding:22px 18px;margin-bottom:16px;
-    box-shadow:inset 2px 2px 0 #0d0b08, 0 0 22px rgba(177,128,255,0.14);
-    transition:border-color 140ms ease,background-color 140ms ease;
+  .mc-scroll-body{
+    flex:1;display:flex;flex-direction:column;gap:12px;justify-content:center;
   }
-  .scroll-dropzone.over{background:#241c2b;border-color:#b180ff}
-  .scroll-drop-title{
-    font-family:var(--font-mono);font-size:12px;letter-spacing:0.1em;text-transform:uppercase;
-    color:#f3e9d2;margin-bottom:6px;
+  .mc-scroll-body p{margin:0;color:#141210;font-weight:600}
+  .mc-scroll-url{
+    width:100%;background:rgba(20,18,16,0.07);
+    border:0;border-bottom:2px solid #2b2319;border-radius:0;
+    padding:5px 6px;color:#141210;font-family:inherit;font-size:12px;font-weight:600;
   }
-  .scroll-drop-hint{font-family:var(--font-mono);font-size:11px;color:#b8aa8f;margin-bottom:14px}
-  .mc-btn-row{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
-  .mc-btn{
-    appearance:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;
-    padding:9px 16px;background:#3e3528;color:#e5b94c;border:2px solid #0d0b08;border-radius:0;
-    box-shadow:inset 2px 2px 0 #6b5c47, inset -2px -2px 0 #1f1a13;
-    font-family:var(--font-mono);font-size:11.5px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;
-    text-shadow:1px 1px 0 #0d0b08;transition:transform 80ms ease,background-color 120ms ease;
+  .mc-scroll-url::placeholder{color:#5e503c}
+  .mc-scroll-url:focus{outline:none;background:rgba(20,18,16,0.12);border-bottom-color:#000}
+  .mc-scroll-drop-hint{
+    font-size:11.5px;color:#544735;font-weight:600;
   }
-  .mc-btn:hover{background:#4f4333;color:#fff4d2}
-  .mc-btn:active{transform:translateY(2px);box-shadow:inset 2px 2px 0 #1f1a13, inset -2px -2px 0 #6b5c47}
-  .mc-btn.ghost{background:#241f18;color:#d9ccb2;box-shadow:inset 2px 2px 0 #453b2e, inset -2px -2px 0 #13100c}
-  .mc-btn.ghost:hover{color:#e5b94c}
-  .scroll-url-row{display:flex;gap:8px;margin-bottom:16px}
-  .scroll-url-row input{
-    flex:1;min-width:0;height:36px;background:#14110d;border:2px solid #3d3428;border-radius:0;
-    padding:0 10px;color:#f3e9d2;font-family:var(--font-mono);font-size:12px;
+
+  /* Classic Minecraft stone buttons underneath the scroll */
+  .mc-stone-row{
+    display:flex;align-items:center;justify-content:center;gap:12px;
+    width:min(440px, 92vw);
   }
-  .scroll-url-row input:focus{border-color:#e5b94c;outline:none}
-  .scroll-foot{
-    display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
-    padding-top:14px;border-top:1px solid #3d3428;
-    font-family:var(--font-mono);font-size:11px;color:#9b8e75;
+  .mc-stone-btn{
+    flex:1;appearance:none;cursor:pointer;height:40px;padding:0 16px;
+    background:linear-gradient(180deg, #878787 0%, #757575 100%);
+    border:2px solid #000000;border-radius:0;
+    box-shadow:inset 2px 2px 0 #b8b8b8, inset -2px -3px 0 #4f4f4f;
+    color:#ffffff;
+    font-family:"Cascadia Mono","JetBrains Mono",ui-monospace,Consolas,monospace;
+    font-size:14px;font-weight:700;letter-spacing:0.01em;
+    text-shadow:2px 2px 0 #3a3a3a;
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    white-space:nowrap;user-select:none;
+    transition:filter 90ms ease,transform 60ms ease;
   }
+  .mc-stone-btn:hover{
+    background:linear-gradient(180deg, #7f8dc4 0%, #6875ab 100%);
+    box-shadow:inset 2px 2px 0 #a8b5e8, inset -2px -3px 0 #48527d;
+    color:#ffffa0;
+  }
+  .mc-stone-btn:active{
+    transform:translateY(1px);
+    box-shadow:inset 2px 2px 0 #4f4f4f, inset -2px -2px 0 #b8b8b8;
+  }
+  .mc-sub-links{
+    display:flex;align-items:center;gap:18px;
+    font-family:var(--font-mono);font-size:11.5px;color:#b8aa8f;
+  }
+  .mc-sub-link{
+    appearance:none;background:none;border:0;padding:0;cursor:pointer;
+    color:#d6c7a9;font-family:inherit;font-size:11.5px;text-decoration:underline;
+  }
+  .mc-sub-link:hover{color:#ffffff}
 </style>
 </head>
-<body class="theme-medieval">
+<body>
 <a class="skip-link" href="#main-workspace">Skip to main workspace</a>
 <div id="liveAnnouncer" class="sr-only" aria-live="polite"></div>
 <div id="preloader" aria-hidden="true">
@@ -1052,37 +1066,79 @@ INDEX_HTML = r"""<!doctype html>
   <div class="pre-rule"><div class="pre-rule-fill"></div></div>
   <div class="pre-label">SKILLGUARD // STATIC ENGINE</div>
 </div>
-<div id="entryGate" role="dialog" aria-modal="true" aria-label="Upload skill scroll to inspect">
-  <div class="scroll-card">
-    <div class="scroll-crest">⚔ Guild of Static Inspection · v3.1 ⚔</div>
-    <h2 class="scroll-title">SKILLGUARD</h2>
-    <p class="scroll-sub">Inspect the scroll before it casts. Upload an untrusted skill pack, paste a GitHub tome, or enter the workbench.</p>
+<div id="entryGate" role="dialog" aria-modal="true" aria-label="SkillGuard Scroll">
+  <div class="mc-scroll-wrap" id="gateDropzone">
+    <!-- Crisp pixel-art Minecraft parchment scroll (warm cream, torn notches, top curl & rolled bottom) -->
+    <svg class="mc-scroll-svg" viewBox="0 0 220 270" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
+      <!-- Top-right curled back flap -->
+      <rect x="176" y="10" width="20" height="24" fill="#5e3c2c"/>
+      <rect x="180" y="14" width="12" height="16" fill="#42291e"/>
+      <rect x="176" y="6" width="16" height="6" fill="#c7b27c"/>
 
-    <div class="scroll-dropzone" id="gateDropzone">
-      <div class="scroll-drop-title">Drop .skill / SKILL.md Scroll Here</div>
-      <div class="scroll-drop-hint">Read-only static rune inspection · zero code execution</div>
-      <div class="mc-btn-row">
-        <label class="mc-btn">
-          ⚔ Upload .skill / SKILL.md
-          <input type="file" id="gateFileInput" multiple accept=".skill,.zip,.md,.py,.sh,.js,.ts,.json,.yaml,.yml,.txt" style="display:none">
-        </label>
-        <label class="mc-btn ghost">
-          📁 Upload Folder
-          <input type="file" id="gateDirInput" webkitdirectory directory multiple style="display:none">
-        </label>
+      <!-- Main cream parchment body with pixel torn edges -->
+      <polygon points="
+        32,6 178,6 184,12 184,36 178,42 184,48 184,84 172,90 184,96
+        184,154 176,160 184,166 184,216 26,216 26,162 34,156 26,150
+        26,108 36,102 26,96 26,14
+      " fill="#efe2b2"/>
+
+      <!-- Subtle parchment shading along left & right edges -->
+      <rect x="26" y="14" width="8" height="202" fill="#e2d198"/>
+      <rect x="176" y="12" width="8" height="204" fill="#decb8f"/>
+      <rect x="34" y="6" width="142" height="5" fill="#f7edc6"/>
+
+      <!-- Rolled bottom parchment cylinder -->
+      <rect x="12" y="216" width="168" height="34" fill="#e8d69c"/>
+      <rect x="12" y="216" width="168" height="7" fill="#f7edc6"/>
+      <rect x="12" y="241" width="168" height="9" fill="#cbb57b"/>
+      <rect x="10" y="220" width="6" height="26" fill="#decb8f"/>
+
+      <!-- Bottom-right spiral curl inside cylinder -->
+      <rect x="174" y="218" width="22" height="32" fill="#5e3c2c"/>
+      <rect x="178" y="222" width="14" height="24" fill="#3f261b"/>
+      <rect x="180" y="226" width="8" height="14" fill="#7a513c"/>
+      <rect x="182" y="230" width="4" height="6" fill="#2a1911"/>
+
+      <!-- Tiny pixel arrow detail on bottom roll -->
+      <rect x="64" y="228" width="4" height="10" fill="#bba46a"/>
+      <rect x="60" y="230" width="12" height="4" fill="#bba46a"/>
+      <rect x="62" y="226" width="8" height="4" fill="#bba46a"/>
+    </svg>
+
+    <div class="mc-scroll-ink">
+      <div>
+        <div class="mc-scroll-top">SkillGuard v3.1</div>
+        <hr class="mc-scroll-rule">
       </div>
-    </div>
 
-    <div class="scroll-url-row">
-      <label for="gateUrlInput" class="sr-only">GitHub URL</label>
-      <input type="url" id="gateUrlInput" placeholder="https://github.com/owner/repo (optional)">
-      <button type="button" class="mc-btn" id="gateUrlBtn">Inspect URL</button>
-    </div>
+      <div class="mc-scroll-body">
+        <p>Drop a .skill or SKILL.md<br>scroll here to inspect it.</p>
+        <p>Zero code executes.<br>Static rules + AST check.</p>
+        <div>
+          <label for="gateUrlInput" class="sr-only">GitHub URL</label>
+          <input type="url" class="mc-scroll-url" id="gateUrlInput" placeholder="or paste GitHub URL + Enter">
+        </div>
+        <div class="mc-scroll-drop-hint">Drag &amp; drop any .skill / .zip / SKILL.md</div>
+      </div>
 
-    <div class="scroll-foot">
-      <span>18 rules · AST + evasion checks</span>
-      <button type="button" class="mc-btn ghost" id="enterWorkbenchBtn">Enter Workbench →</button>
+      <hr class="mc-scroll-rule" style="margin:6px 0 0">
     </div>
+  </div>
+
+  <div class="mc-stone-row">
+    <button type="button" class="mc-stone-btn" id="enterWorkbenchBtn">Done</button>
+    <label class="mc-stone-btn">
+      Upload Scroll
+      <input type="file" id="gateFileInput" multiple accept=".skill,.zip,.md,.py,.sh,.js,.ts,.json,.yaml,.yml,.txt" style="display:none">
+    </label>
+  </div>
+
+  <div class="mc-sub-links">
+    <label class="mc-sub-link">
+      Upload whole folder
+      <input type="file" id="gateDirInput" webkitdirectory directory multiple style="display:none">
+    </label>
+    <button type="button" class="mc-sub-link" id="gateUrlBtn">Inspect URL</button>
   </div>
 </div>
 <canvas id="motionCanvas" aria-hidden="true"></canvas>
@@ -2990,7 +3046,7 @@ if(scanPanel){
     try{ localStorage.setItem("sg_theme", isMed ? "medieval" : "obsidian"); }catch(e){}
   }
   const saved = (() => { try{ return localStorage.getItem("sg_theme"); }catch(e){ return null; } })();
-  applyTheme(saved || "medieval");
+  applyTheme(saved || "obsidian");
   btn?.addEventListener("click", () => {
     const next = document.body.classList.contains("theme-medieval") ? "obsidian" : "medieval";
     applyTheme(next);
