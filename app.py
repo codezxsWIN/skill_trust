@@ -1732,17 +1732,6 @@ INDEX_HTML = r"""<!doctype html>
 <body>
 <a class="skip-link" href="#main-workspace">Skip to main workspace</a>
 <div id="liveAnnouncer" class="sr-only" aria-live="polite"></div>
-<div id="preloader" aria-hidden="true">
-  <svg class="pre-orbit" viewBox="0 0 68 68" fill="none">
-    <ellipse cx="34" cy="34" rx="28" ry="12" stroke="rgba(255,255,255,0.45)" stroke-width="1" transform="rotate(-24 34 34)"/>
-    <ellipse cx="34" cy="34" rx="28" ry="12" stroke="rgba(255,255,255,0.22)" stroke-width="1" transform="rotate(36 34 34)"/>
-    <line x1="34" y1="18" x2="34" y2="50" stroke="rgba(255,255,255,0.3)" stroke-width="1"/>
-    <line x1="18" y1="34" x2="50" y2="34" stroke="rgba(255,255,255,0.3)" stroke-width="1"/>
-    <circle cx="34" cy="34" r="2.2" fill="#fafafa"/>
-  </svg>
-  <div class="pre-rule"><div class="pre-rule-fill"></div></div>
-  <div class="pre-label">SKILLGUARD // STATIC ENGINE</div>
-</div>
 <div id="entryGate" role="dialog" aria-modal="true" aria-label="SkillGuard Scroll">
   <div class="mc-scroll-stage" id="gateDropzone">
     <div class="scroll-stars" aria-hidden="true">
@@ -3851,12 +3840,6 @@ function applyUiMode(mode){
   document.getElementById("gateProModeBtn")?.addEventListener("click", () => {
     applyUiMode("pro");
     document.getElementById("entryGate")?.classList.add("dismissed");
-  });
-})();
-  applyTheme(saved || "obsidian");
-  btn?.addEventListener("click", () => {
-    const next = document.body.classList.contains("theme-medieval") ? "obsidian" : "medieval";
-    applyTheme(next);
   });
 })();
 
