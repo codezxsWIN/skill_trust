@@ -1574,6 +1574,159 @@ INDEX_HTML = r"""<!doctype html>
   .mini-chat-row{display:flex;gap:6px}
   .mini-chat-row input{flex:1;min-width:0;height:32px;font-size:12px;padding:0 8px}
   .mini-chat-row button{height:32px;padding:0 10px;font-size:11.5px}
+
+  /* === PROFESSIONAL TECHNICAL MODE (body.theme-pro — NUS/NTU reviewer-ready) === */
+  body.theme-pro{
+    background-color:#09090b !important;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.022) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.022) 1px, transparent 1px) !important;
+    background-size:44px 44px !important;
+    font-family:"Inter","Segoe UI Variable Text",system-ui,-apple-system,sans-serif !important;
+    color:#ececf0 !important;
+  }
+  body.theme-pro #motionCanvas{opacity:0.35}
+  body.theme-pro .topbar-wrap{
+    background:#09090b !important;
+    border-bottom:1px solid #23232a !important;
+    box-shadow:none !important;
+  }
+  body.theme-pro .brand-name{
+    font-family:"JetBrains Mono","Cascadia Mono",ui-monospace,Consolas,monospace !important;
+    font-size:13px !important;letter-spacing:0.12em !important;text-transform:uppercase;
+    color:#ececf0 !important;text-shadow:none !important;
+  }
+  body.theme-pro .brand-nodes i{border-color:#9a9aa5 !important}
+  body.theme-pro .brand-nodes i:nth-child(2){background:#ff3d00 !important;border-color:#ff3d00 !important}
+
+  body.theme-pro .tab-btn{
+    background:transparent !important;border:0 !important;box-shadow:none !important;
+    border-bottom:2px solid transparent !important;color:#9a9aa5 !important;
+    text-shadow:none !important;border-radius:0 !important;padding:8px 10px !important;
+  }
+  body.theme-pro .tab-btn:hover{color:#ffffff !important;background:transparent !important;box-shadow:none !important}
+  body.theme-pro .tab-btn[aria-selected="true"]{
+    background:transparent !important;color:#ffffff !important;
+    border-bottom:2px solid #ececf0 !important;box-shadow:none !important;
+  }
+
+  body.theme-pro .ts-win,
+  body.theme-pro .panel,
+  body.theme-pro .kpi-card,
+  body.theme-pro .advisor-bar,
+  body.theme-pro .cant-decide{
+    background:#101014 !important;
+    border:1px solid #23232a !important;
+    border-radius:4px !important;
+    box-shadow:none !important;
+  }
+  body.theme-pro .ts-titlebar,
+  body.theme-pro .cant-decide-head{
+    background:#141419 !important;
+    border-bottom:1px solid #23232a !important;
+    box-shadow:none !important;
+    color:#a1a1aa !important;text-shadow:none !important;
+  }
+  body.theme-pro .n8n-canvas{
+    background-color:#0c0c0f !important;
+    background-image:radial-gradient(#23232a 1px, transparent 1px) !important;
+    border:1px solid #23232a !important;border-radius:4px !important;box-shadow:none !important;
+  }
+  body.theme-pro .pink-cta,
+  body.theme-pro .btn:not(.secondary){
+    background:#ececf0 !important;color:#09090b !important;
+    border:1px solid #ececf0 !important;border-radius:3px !important;
+    box-shadow:none !important;text-shadow:none !important;
+  }
+  body.theme-pro .pink-cta:hover,
+  body.theme-pro .btn:not(.secondary):hover{
+    background:#ffffff !important;color:#09090b !important;box-shadow:none !important;
+  }
+  body.theme-pro .btn.secondary,
+  body.theme-pro .mode-seg button,
+  body.theme-pro .seg button,
+  body.theme-pro .theme-toggle-btn{
+    background:#15151a !important;color:#c4c4cc !important;
+    border:1px solid #2a2a33 !important;border-radius:3px !important;
+    box-shadow:none !important;text-shadow:none !important;
+  }
+  body.theme-pro .btn.secondary:hover,
+  body.theme-pro .mode-seg button:hover,
+  body.theme-pro .seg button:hover,
+  body.theme-pro .theme-toggle-btn:hover{
+    background:#1c1c23 !important;color:#ffffff !important;border-color:#3f3f4a !important;
+  }
+  body.theme-pro .mode-seg button.active,
+  body.theme-pro .seg button.active{
+    background:#23232c !important;color:#ffffff !important;
+    border-color:#3f3f4a !important;box-shadow:none !important;
+  }
+  body.theme-pro .mode-seg,
+  body.theme-pro .seg{
+    background:#09090b !important;border:1px solid #23232a !important;border-radius:4px !important;
+  }
+  body.theme-pro .sample-item,
+  body.theme-pro .sweep-row,
+  body.theme-pro .decide-btn,
+  body.theme-pro .mcell,
+  body.theme-pro .crit-cell,
+  body.theme-pro .t-card{
+    background:#131318 !important;border:1px solid #23232a !important;
+    border-radius:3px !important;box-shadow:none !important;
+  }
+  body.theme-pro .sample-item:hover,
+  body.theme-pro .decide-btn:hover{
+    background:#1a1a22 !important;color:#ffffff !important;border-color:#3f3f4a !important;
+  }
+  body.theme-pro .sample-item.active{
+    background:#1b1b24 !important;color:#ffffff !important;
+    border-color:#3f3f4a !important;border-left:2px solid #ececf0 !important;
+  }
+  body.theme-pro .sweep-row.is-flag{
+    background:rgba(255,61,0,0.08) !important;border-color:rgba(255,61,0,0.4) !important;
+  }
+  body.theme-pro .decide-btn strong{color:#ececf0 !important;text-shadow:none !important}
+  body.theme-pro .n8n-node{
+    background:#141419 !important;border:1px solid #34343e !important;
+    border-radius:4px !important;box-shadow:none !important;
+  }
+  body.theme-pro .n8n-node.passed{border-color:#34d399 !important}
+  body.theme-pro .n8n-node.flagged{background:rgba(255,61,0,0.09) !important;border-color:#ff3d00 !important}
+  body.theme-pro .sticky-note{
+    background:#141419 !important;border:1px solid #2a2a33 !important;
+    border-radius:4px !important;box-shadow:none !important;
+  }
+  body.theme-pro .sticky-head{
+    background:#1a1a22 !important;color:#a1a1aa !important;border-bottom:1px solid #2a2a33 !important;
+  }
+  body.theme-pro .sticky-body{color:#d4d4dc !important;font-weight:400 !important}
+  body.theme-pro input[type=text],
+  body.theme-pro input[type=url],
+  body.theme-pro input[type=password],
+  body.theme-pro textarea,
+  body.theme-pro select{
+    background:#0c0c0f !important;border:1px solid #2a2a33 !important;
+    border-radius:3px !important;box-shadow:none !important;color:#ececf0 !important;
+  }
+  body.theme-pro #uploadModeBox{
+    background:#101014 !important;border:1px dashed #34343e !important;
+    border-radius:4px !important;box-shadow:none !important;
+  }
+  body.theme-pro .score-num,
+  body.theme-pro .kpi-value{color:#f4f4f6 !important;text-shadow:none !important}
+  body.theme-pro #reopenScrollBtn{display:none}
+  body.theme-pro .chat-msg.user{background:#1f212b;color:#ffffff;border-color:#34343e}
+
+  .gate-pro-row{
+    display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;
+    margin-top:-4px;
+  }
+  .gate-pro-btn{
+    appearance:none;background:none;border:0;padding:2px 4px;cursor:pointer;
+    font-family:var(--font-mono);font-size:11px;letter-spacing:0.06em;
+    color:#a89b82;text-decoration:underline;transition:color 140ms ease;
+  }
+  .gate-pro-btn:hover{color:#ffffff}
 </style>
 </head>
 <body>
@@ -1700,7 +1853,10 @@ INDEX_HTML = r"""<!doctype html>
     <input type="url" class="gate-url-input" id="gateUrlInput" placeholder="Paste GitHub URL to scan..." autocomplete="off">
     <button type="button" class="mc-stone-btn gate-url-btn" id="gateUrlBtn">Scan URL</button>
   </div>
-  <a class="gate-gh-link" id="gateGhLink" href="https://github.com/codezxsWIN/skill_trust" target="_blank" rel="noopener">github.com/codezxsWIN/skill_trust ↗</a>
+  <div class="gate-pro-row">
+    <button type="button" class="gate-pro-btn" id="gateProModeBtn">Switch to Professional UI →</button>
+    <a class="gate-gh-link" id="gateGhLink" href="https://github.com/codezxsWIN/skill_trust" target="_blank" rel="noopener">github.com/codezxsWIN/skill_trust ↗</a>
+  </div>
 </div>
 <canvas id="motionCanvas" aria-hidden="true"></canvas>
 <div class="hud-corner hud-bl">// SKILLGUARD STATIC · 0 EXEC</div>
@@ -3653,19 +3809,50 @@ if(scanPanel){
 }
 
 
-(function initThemeToggle(){
+function applyUiMode(mode){
+  const isPro = mode === "pro";
+  document.body.classList.toggle("theme-pro", isPro);
+  document.body.classList.remove("theme-medieval");
   const btn = document.getElementById("themeToggleBtn");
-  const head = document.getElementById("uploadHeading");
-  function applyTheme(mode){
-    const isMed = mode !== "obsidian";
-    document.body.classList.toggle("theme-medieval", isMed);
-    if(btn) btn.textContent = isMed ? "⚔ MEDIEVAL" : "◆ OBSIDIAN";
-    if(head) head.textContent = isMed
-      ? "⚔ DROP OR UPLOAD SKILL SCROLL (.SKILL / SKILL.MD)"
-      : "DROP OR UPLOAD SKILL PACK (.SKILL / SKILL.MD)";
-    try{ localStorage.setItem("sg_theme", isMed ? "medieval" : "obsidian"); }catch(e){}
+  if(btn){
+    btn.textContent = isPro ? "CRAFT UI" : "PRO UI";
+    btn.title = isPro ? "Switch back to Craft / Minecraft UI" : "Switch to clean Professional Technical UI";
   }
-  const saved = (() => { try{ return localStorage.getItem("sg_theme"); }catch(e){ return null; } })();
+  const head = document.getElementById("uploadHeading");
+  if(head){
+    head.textContent = isPro
+      ? "UPLOAD SKILL PACK (.SKILL / SKILL.MD)"
+      : "⚔ DROP OR UPLOAD SKILL SCROLL (.SKILL / SKILL.MD)";
+  }
+  const cdHead = document.querySelector("#cantDecideCard .cant-decide-head > span:first-child");
+  if(cdHead){
+    cdHead.textContent = isPro ? "DECISION ASSISTANT" : "CAN'T DECIDE? 😭";
+  }
+  try{ localStorage.setItem("sg_ui_mode", isPro ? "pro" : "craft"); }catch(e){}
+  if(state.lastResult){
+    const sc = Math.max(0, Math.min(100, Number(state.lastResult.risk_score) || 0));
+    updateVibeAdvisor(state.lastResult, sc);
+  }
+}
+
+(function initThemeToggle(){
+  const params = new URLSearchParams(window.location.search);
+  const urlMode = params.get("mode");
+  const saved = (() => { try{ return localStorage.getItem("sg_ui_mode"); }catch(e){ return null; } })();
+  const initial = urlMode === "pro" ? "pro" : (urlMode === "craft" ? "craft" : (saved || "craft"));
+  applyUiMode(initial);
+  if(initial === "pro"){
+    document.getElementById("entryGate")?.classList.add("dismissed");
+  }
+  document.getElementById("themeToggleBtn")?.addEventListener("click", () => {
+    const next = document.body.classList.contains("theme-pro") ? "craft" : "pro";
+    applyUiMode(next);
+  });
+  document.getElementById("gateProModeBtn")?.addEventListener("click", () => {
+    applyUiMode("pro");
+    document.getElementById("entryGate")?.classList.add("dismissed");
+  });
+})();
   applyTheme(saved || "obsidian");
   btn?.addEventListener("click", () => {
     const next = document.body.classList.contains("theme-medieval") ? "obsidian" : "medieval";
@@ -3769,6 +3956,43 @@ function updateVibeAdvisor(res, score){
   const count = findings.length;
   const topFinding = [...findings].sort((a,b) => (b.points||0) - (a.points||0))[0];
 
+  const isPro = document.body.classList.contains("theme-pro");
+  if(isPro){
+    if(kicker) kicker.textContent = `VERDICT SUMMARY · ${trust}/100 TRUST`;
+    if(score < 15){
+      if(txt) txt.textContent = "No high-risk patterns detected across the 6 static analysis modules.";
+      if(badge) badge.textContent = "LOW RISK";
+      if(quip) quip.textContent = `Static verification passed (${trust}/100 trust). Review SKILL.md before deployment.`;
+      if(b1t) b1t.textContent = "Show verification summary";
+      if(b1s) b1s.textContent = "Display concise 6-module summary.";
+      if(b2t) b2t.textContent = "Load risky benchmark sample";
+      if(b2s) b2s.textContent = "Inspect examples/risky-skill.";
+      if(b3t) b3t.textContent = "Upload another pack";
+      if(b3s) b3s.textContent = "Switch to upload mode.";
+    }else if(score < 40){
+      if(txt) txt.textContent = `${count} moderate finding(s) flagged. Inspect highlighted lines before use.`;
+      if(badge) badge.textContent = "REVIEW";
+      if(quip) quip.textContent = `${count} pattern(s) require manual verification for context.`;
+      if(b1t) b1t.textContent = "Summarize findings";
+      if(b1s) b1s.textContent = "Concise risk assessment for this pack.";
+      if(b2t) b2t.textContent = "Filter top flagged module";
+      if(b2s) b2s.textContent = topFinding ? `Focus ${topFinding.category}.` : "Inspect findings.";
+      if(b3t) b3t.textContent = "Run LLM semantic review";
+      if(b3s) b3s.textContent = "Check for defensive-language false positives.";
+    }else{
+      if(txt) txt.textContent = `${count} high-risk finding(s) detected. Do not deploy without manual remediation.`;
+      if(badge) badge.textContent = "HIGH RISK";
+      if(quip) quip.textContent = `${count} static rules triggered. Inspect critical evidence below.`;
+      if(b1t) b1t.textContent = "Focus highest-severity finding";
+      if(b1s) b1s.textContent = topFinding ? `${topFinding.rule_id} (+${topFinding.points} pts).` : "Show summary.";
+      if(b2t) b2t.textContent = "Compare with clean baseline";
+      if(b2s) b2s.textContent = "Load examples/safe-skill.";
+      if(b3t) b3t.textContent = "Run LLM semantic review";
+      if(b3s) b3s.textContent = "Verify intent with semantic analysis.";
+    }
+    return;
+  }
+
   if(score < 15){
     if(kicker) kicker.textContent = `CLEAN SWEEP · ${trust}% TRUST · SAFE TO VIBE`;
     if(txt) txt.textContent = "Looks clean. No sneaky prompt overrides, secret grabs, or shady shell pipes found.";
@@ -3851,7 +4075,8 @@ document.getElementById("decideBtn2")?.addEventListener("click", () => {
 document.getElementById("decideBtn3")?.addEventListener("click", () => {
   const score = Math.max(0, Math.min(100, Number(state.lastResult?.risk_score) || 0));
   if(score < 15){
-    document.getElementById("reopenScrollBtn")?.click();
+    if(document.body.classList.contains("theme-pro")) setScanMode("upload");
+    else document.getElementById("reopenScrollBtn")?.click();
   }else{
     document.getElementById("sendToLlmBtn")?.click();
   }
