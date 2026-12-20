@@ -1717,22 +1717,21 @@ INDEX_HTML = r"""<!doctype html>
   body.theme-pro #reopenScrollBtn{display:none}
   body.theme-pro .chat-msg.user{background:#1f212b;color:#ffffff;border-color:#34343e}
 
-  .gate-pro-row{
-    display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;
-    margin-top:-4px;
-  }
   .gate-pro-btn{
-    appearance:none;background:none;border:0;padding:2px 4px;cursor:pointer;
+    position:fixed;top:18px;right:22px;z-index:170;
+    appearance:none;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.14);
+    border-radius:3px;padding:6px 12px;cursor:pointer;
     font-family:var(--font-mono);font-size:11px;letter-spacing:0.06em;
-    color:#a89b82;text-decoration:underline;transition:color 140ms ease;
+    color:#c8beaa;transition:color 140ms ease,border-color 140ms ease,background-color 140ms ease;
   }
-  .gate-pro-btn:hover{color:#ffffff}
+  .gate-pro-btn:hover{color:#ffffff;border-color:rgba(255,255,255,0.34);background:rgba(255,255,255,0.08)}
 </style>
 </head>
 <body>
 <a class="skip-link" href="#main-workspace">Skip to main workspace</a>
 <div id="liveAnnouncer" class="sr-only" aria-live="polite"></div>
 <div id="entryGate" role="dialog" aria-modal="true" aria-label="SkillGuard Scroll">
+  <button type="button" class="gate-pro-btn" id="gateProModeBtn">Professional UI →</button>
   <div class="mc-scroll-stage" id="gateDropzone">
     <div class="scroll-stars" aria-hidden="true">
       <span class="scroll-star s1" style="--d:110ms">✦</span>
@@ -1842,10 +1841,7 @@ INDEX_HTML = r"""<!doctype html>
     <input type="url" class="gate-url-input" id="gateUrlInput" placeholder="Paste GitHub URL to scan..." autocomplete="off">
     <button type="button" class="mc-stone-btn gate-url-btn" id="gateUrlBtn">Scan URL</button>
   </div>
-  <div class="gate-pro-row">
-    <button type="button" class="gate-pro-btn" id="gateProModeBtn">Switch to Professional UI →</button>
-    <a class="gate-gh-link" id="gateGhLink" href="https://github.com/codezxsWIN/skill_trust" target="_blank" rel="noopener">github.com/codezxsWIN/skill_trust ↗</a>
-  </div>
+  <a class="gate-gh-link" id="gateGhLink" href="https://github.com/codezxsWIN/skill_trust" target="_blank" rel="noopener">github.com/codezxsWIN/skill_trust ↗</a>
 </div>
 <canvas id="motionCanvas" aria-hidden="true"></canvas>
 <div class="hud-corner hud-bl">// SKILLGUARD STATIC · 0 EXEC</div>
