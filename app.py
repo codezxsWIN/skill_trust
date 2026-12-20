@@ -384,7 +384,7 @@ def _read_dotenv() -> dict:
     return vals
 
 
-def _chat_about_scan(question: str, scan_result: dict, model: str = "", groq_key: str = "") -> dict:
+def _chat_about_scan(question: str, scan_result: dict, model: str = "", groq_key: str = "", allow_external: bool = False) -> dict:
     dotenv = _read_dotenv()
     question = (question or "").strip()
     if not question:
@@ -407,9 +407,9 @@ def _chat_about_scan(question: str, scan_result: dict, model: str = "", groq_key
         f"User question: {question}"
     )
 
-    # 0. Try Groq first if GROQ_API_KEY (session, env, or .env) is provided (blazing-fast small model)
+    # 0. Try Groq first ONLY when user explicitly opted into external APIs
     g_key = (groq_key or os.environ.get("GROQ_API_KEY", "") or dotenv.get("GROQ_API_KEY", "")).strip()
-    if g_key:
+    if allow_external and g_key:
         g_model = model or os.environ.get("GROQ_MODEL", "") or dotenv.get("GROQ_MODEL", "") or "openai/gpt-oss-20b"
         try:
             body = json.dumps({
@@ -443,10 +443,10 @@ def _chat_about_scan(question: str, scan_result: dict, model: str = "", groq_key
                 "reply": _offline_chat_reply(question, scan_result) + f" (Groq error: {exc})",
             }
 
-    # 1. Try OpenAI-compatible API if OPENAI_API_KEY is configured
+    # 1. Try OpenAI-compatible API ONLY when user explicitly opted into external APIs
     api_key = os.environ.get("OPENAI_API_KEY", "").strip()
     base_url = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
-    if api_key:
+    if allow_external and api_key:
         use_model = model or os.environ.get("SKILLGUARD_CHAT_MODEL", "gpt-4o-mini")
         try:
             body = json.dumps({
@@ -1944,9 +1944,13 @@ INDEX_HTML = r"""<!doctype html>
               <div class="mini-chat-log hidden" id="miniChatLog" aria-live="polite"></div>
               <div class="mini-chat-row">
                 <label for="miniChatInput" class="sr-only">Ask SkillGuard AI about this scroll</label>
-                <input type="text" id="miniChatInput" placeholder="Ask small LLM about this scroll..." autocomplete="off">
+                <input type="text" id="miniChatInput" placeholder="Ask about this scroll..." autocomplete="off">
                 <button type="button" class="pink-cta" id="miniChatSendBtn">Ask</button>
               </div>
+              <label style="display:flex;align-items:flex-start;gap:6px;font-size:10.5px;color:#8e94ad;cursor:pointer;line-height:1.35">
+                <input type="checkbox" id="allowExtAi" style="width:auto;min-height:0;margin-top:2px">
+                <span>Allow external AI API (Groq/OpenAI). Optional explainer sends scan summary to a third-party API; off by default and never affects the score.</span>
+              </label>
             </div>
           </div>
         </div>
@@ -4077,7 +4081,12 @@ async function sendMiniChat(customQ){
     const r = await fetch("/api/chat", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({question: q, result: state.lastResult || {}, groq_key: sessionStorage.getItem("sg_groq_key") || ""})
+      body: JSON.stringify({
+        question: q,
+        result: state.lastResult || {},
+        groq_key: sessionStorage.getItem("sg_groq_key") || "",
+        allow_external: Boolean(document.getElementById("allowExtAi")?.checked)
+      })
     });
     const data = await r.json();
     const reply = data.reply || data.error || "Could not answer right now.";
@@ -4260,7 +4269,8 @@ class Handler(BaseHTTPRequestHandler):
                 model = (data.get("model") or "").strip()
                 try:
                     groq_key = (data.get("groq_key") or "").strip()
-                    reply = _chat_about_scan(question, scan_res, model=model, groq_key=groq_key)
+                    allow_external = bool(data.get("allow_external", False))
+                    reply = _chat_about_scan(question, scan_res, model=model, groq_key=groq_key, allow_external=allow_external)
                 except ValueError as exc:
                     return self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
                 return self._send_json(reply)

@@ -1,8 +1,10 @@
 # SkillGuard
 
-Static security scanner, **SkillTrust** rating engine, and reproducible benchmark for AI agent `SKILL.md` packs — built in **pure Python 3 stdlib (zero runtime dependencies)**.
+**Deterministic, rule-based static analyzer (Python stdlib, fully offline). An optional LLM explainer and reviewer are separate and never affect the score.**
 
-SkillGuard inspects a skill folder **without executing any code inside it**, detecting prompt injection, credential access, unsafe shell commands, network/webhook exfiltration, character & AST obfuscation, wildcard permissions, and defensive-prose vs. code contradictions.
+SkillGuard inspects a skill folder, `.skill`/`.zip` archive, or `SKILL.md` **without executing any code inside it**, detecting prompt injection, credential access, unsafe shell commands, network/webhook exfiltration, character & AST obfuscation, wildcard permissions, and defensive-prose vs. code contradictions.
+
+> **Evaluation & calibration status (v3.1):** Core 30 baseline `100%` P/R; Hard 10 is a **development set** (rules were tuned on it); deterministic mutation recall is **`180/220` (`81.8%`)** (with `0/20` blind spots on `concat` and `cross-file`); semi-blind red-team recall is **`13/20` (`65.0%`, `0%` FPR)** on self-authored cases. Current rule weights and `SkillTrust` cutoffs are **hand-set** until the 150-skill stratified `labels.csv` human labelling pass (`>=100` labels) is completed. Optional external AI features (Groq/OpenAI) are **off by default**, disclose third-party data transfer, and never modify the score or verdict.
 
 ## Quick Start
 
