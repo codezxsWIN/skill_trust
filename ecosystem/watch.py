@@ -17,7 +17,7 @@ from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from skillguard import SKIP_DIRS, TEXT_SUFFIXES, scan_folder  # noqa: E402
+from skillguard import SKIP_DIRS, scan_folder  # noqa: E402
 
 EVENTS_LOG = Path(__file__).resolve().parent / "events.jsonl"
 MAX_LOG_LINES = 500
@@ -35,11 +35,10 @@ def snapshot(folder: Path) -> dict:
             continue
         if any(part in SKIP_DIRS for part in rel_parts[:-1]):
             continue
-        if p.suffix.lower() in TEXT_SUFFIXES or p.name.lower() in {"makefile", "dockerfile"}:
-            try:
-                out[str(p)] = p.stat().st_mtime_ns
-            except OSError:
-                continue
+        try:
+            out[str(p)] = p.stat().st_mtime_ns
+        except OSError:
+            continue
     return out
 
 

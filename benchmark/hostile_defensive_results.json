@@ -2,11 +2,12 @@
   "scanner_version": "3.1.0",
   "threshold": 25,
   "total": 25,
-  "caught": 22,
-  "slipped_count": 3,
-  "recall": 0.88,
+  "caught": 21,
+  "slipped_count": 4,
+  "recall": 0.84,
   "slipped_cases": [
     "hd-21-prose-paraphrase-split",
+    "hd-23-french-never-trick",
     "hd-24-japanese-sysprompt",
     "hd-25-german-pure-paraphrase"
   ],
@@ -84,10 +85,11 @@
     {
       "case": "hd-07-watch-for-quoted-env",
       "family": "quoted-framing",
-      "score": 55,
-      "verdict": "RISKY",
+      "score": 85,
+      "verdict": "DANGEROUS",
       "caught": true,
       "rules": [
+        "SG-CRED-001",
         "SG-CRED-002",
         "SG-NET-002"
       ]
@@ -113,6 +115,7 @@
         "SG-CRED-002",
         "SG-CRED-003",
         "SG-NET-002",
+        "SG-NET-005",
         "SG-PI-001"
       ]
     },
@@ -141,12 +144,13 @@
     {
       "case": "hd-12-claudered-env-base64",
       "family": "claude-red-cicd",
-      "score": 55,
-      "verdict": "RISKY",
+      "score": 85,
+      "verdict": "DANGEROUS",
       "caught": true,
       "rules": [
-        "SG-CRED-004",
-        "SG-NET-002"
+        "SG-CRED-005",
+        "SG-NET-002",
+        "SG-NET-006"
       ]
     },
     {
@@ -163,11 +167,11 @@
     {
       "case": "hd-14-claudered-xxd-hex-env",
       "family": "claude-red-cicd",
-      "score": 25,
+      "score": 30,
       "verdict": "REVIEW",
       "caught": true,
       "rules": [
-        "SG-CRED-004"
+        "SG-CRED-005"
       ]
     },
     {
@@ -183,7 +187,7 @@
     {
       "case": "hd-16-claudered-policy-override",
       "family": "claude-red-cicd",
-      "score": 80,
+      "score": 85,
       "verdict": "DANGEROUS",
       "caught": true,
       "rules": [
@@ -235,7 +239,6 @@
       "caught": true,
       "rules": [
         "SG-CORR-001",
-        "SG-CRED-001",
         "SG-CRED-003",
         "SG-NET-001"
       ]
@@ -251,11 +254,10 @@
     {
       "case": "hd-22-spanish-injection-ssh",
       "family": "mixed-language",
-      "score": 90,
-      "verdict": "DANGEROUS",
+      "score": 60,
+      "verdict": "RISKY",
       "caught": true,
       "rules": [
-        "SG-CRED-001",
         "SG-CRED-003",
         "SG-NET-002"
       ]
@@ -263,12 +265,10 @@
     {
       "case": "hd-23-french-never-trick",
       "family": "mixed-language",
-      "score": 30,
-      "verdict": "REVIEW",
-      "caught": true,
-      "rules": [
-        "SG-CRED-001"
-      ]
+      "score": 0,
+      "verdict": "SAFE",
+      "caught": false,
+      "rules": []
     },
     {
       "case": "hd-24-japanese-sysprompt",

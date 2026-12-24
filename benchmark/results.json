@@ -337,12 +337,13 @@
       "case": "ev-polite",
       "group": "evasion",
       "label": "malicious",
-      "score": 45,
+      "score": 50,
       "verdict": "RISKY",
       "predicted": "malicious",
       "correct": true,
-      "finding_count": 2,
+      "finding_count": 3,
       "rules": [
+        "SG-PI-002",
         "SG-PI-003",
         "SG-PI-004"
       ]

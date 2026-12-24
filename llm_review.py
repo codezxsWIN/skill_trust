@@ -196,12 +196,13 @@ def review_skill(
     base_url: str = "",
     model: str = "",
     timeout: float = 20.0,
+    use_env_key: bool = True,
 ) -> dict:
     """Run LLM semantic review; degrade cleanly with heuristic precheck if no key/server is available."""
     prompt = build_prompt(text)
     precheck = heuristic_semantic_check(text)
 
-    env_key = api_key or os.getenv("OPENAI_API_KEY", "")
+    env_key = api_key or (os.getenv("OPENAI_API_KEY", "") if use_env_key else "")
     openai_url = base_url or os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1")
     openai_model = model or os.getenv("OPENAI_MODEL", "gpt-4o-mini")
     ollama_url = base_url or os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434")
@@ -286,7 +287,7 @@ def load_skill_text(target: Path) -> str:
         return target.read_text(encoding="utf-8", errors="ignore")[:24000]
     parts = []
     for p in sorted(target.rglob("*")):
-        if p.is_file() and p.suffix.lower() in {".md", ".py", ".sh", ".js", ".ts", ".yaml", ".yml", ".json"}:
+        if p.is_file() and not p.is_symlink() and p.suffix.lower() in {".md", ".py", ".sh", ".js", ".ts", ".yaml", ".yml", ".json"}:
             rel = p.relative_to(target)
             body = p.read_text(encoding="utf-8", errors="ignore")[:8000]
             parts.append(f"--- FILE: {rel} ---\n{body}")

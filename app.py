@@ -39,10 +39,11 @@ from run_benchmark import run_suite  # noqa: E402
 from skillguard import (  # noqa: E402
     RULES,
     VERSION,
+    build_result,
+    coverage_finding,
+    read_skill_file,
     scan_folder,
     scan_text,
-    score_findings,
-    skill_trust,
     to_html_report,
     to_sarif,
 )
@@ -190,14 +191,27 @@ def _resolve_target(path_str: str) -> Path:
     return p
 
 
-MAX_UPLOAD_FILES = 120
+LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
+MAX_REQUEST_BYTES = 10_000_000
+NOT_A_SKILL = "The web app only reads skill folders (with a SKILL.md) or this project. Use the command line for others."
+
+
+def _is_skill_folder(target: Path) -> bool:
+    """Stops the API being used to read arbitrary directories such as a home or .ssh folder."""
+    resolved = target.resolve()
+    if resolved == ROOT or ROOT in resolved.parents:
+        return True
+    return any(child.name.upper() == "SKILL.MD" and child.is_file() for child in resolved.iterdir())
+
+
+MAX_UPLOAD_FILES = 500
 MAX_UPLOAD_BYTES = 5_000_000
 
 
 def _safe_rel_path(name: str) -> Path | None:
     clean = str(name or "").replace("\\", "/").lstrip("/")
     parts = [p for p in clean.split("/") if p and p != "."]
-    if not parts or any(p == ".." for p in parts):
+    if not parts or any(p == ".." or ":" in p for p in parts):
         return None
     return Path(*parts)
 
@@ -208,12 +222,31 @@ def _scan_uploaded_files(files_list: list) -> dict:
     written = 0
     total_bytes = 0
     label_name = ""
+    unsafe = []
 
     with tempfile.TemporaryDirectory(prefix="sg_upload_") as tmp:
         root = Path(tmp)
+
+        def store(name: str, data: bytes):
+            nonlocal written, total_bytes
+            rel = _safe_rel_path(name)
+            if rel is None:
+                unsafe.append(name)
+                return
+            if ".git" in rel.parts[:-1]:
+                return
+            written += 1
+            total_bytes += len(data)
+            # Refuse rather than truncate: a partial scan must never look like a full one
+            if written > MAX_UPLOAD_FILES:
+                raise ValueError(f"Upload has more than {MAX_UPLOAD_FILES} files. Scan it from the command line.")
+            if total_bytes > MAX_UPLOAD_BYTES:
+                raise ValueError("Upload exceeds 5 MB safe scan limit.")
+            dest = root / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(data)
+
         for item in files_list:
-            if written >= MAX_UPLOAD_FILES:
-                break
             raw_name = str(item.get("name") or "SKILL.md")
             b64 = item.get("content_b64") or ""
             raw = base64.b64decode(b64) if b64 else (item.get("text") or "").encode("utf-8")
@@ -224,37 +257,23 @@ def _scan_uploaded_files(files_list: list) -> dict:
                 try:
                     with zipfile.ZipFile(io.BytesIO(raw)) as zf:
                         for info in zf.infolist():
-                            if info.is_dir() or written >= MAX_UPLOAD_FILES:
+                            if info.is_dir():
                                 continue
-                            rel = _safe_rel_path(info.filename)
-                            if rel is None:
-                                continue
-                            if info.file_size > MAX_UPLOAD_BYTES or total_bytes + info.file_size > MAX_UPLOAD_BYTES:
+                            if info.file_size > MAX_UPLOAD_BYTES:
                                 raise ValueError("Archive exceeds 5 MB safe scan limit.")
-                            data = zf.read(info.filename)
-                            total_bytes += len(data)
-                            dest = root / rel
-                            dest.parent.mkdir(parents=True, exist_ok=True)
-                            dest.write_bytes(data)
-                            written += 1
+                            store(info.filename, zf.read(info.filename))
                 except zipfile.BadZipFile:
                     raise ValueError(f"Invalid archive: {raw_name}")
             else:
-                rel = _safe_rel_path(raw_name)
-                if rel is None:
-                    continue
-                if total_bytes + len(raw) > MAX_UPLOAD_BYTES:
-                    raise ValueError("Upload exceeds 5 MB safe scan limit.")
-                total_bytes += len(raw)
-                dest = root / rel
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                dest.write_bytes(raw)
-                written += 1
+                store(raw_name, raw)
 
         if written == 0:
             raise ValueError("No readable files found in upload.")
         result = scan_folder(root)
         result["folder"] = f"<upload:{label_name}>" if len(files_list) == 1 else f"<upload:{len(files_list)} files>"
+        if unsafe:
+            gaps = [coverage_finding(name, "unsafe file path (tries to write outside the skill)") for name in unsafe[:10]]
+            result.update(build_result(gaps + result["findings"], result["folder"], result["files_scanned"]))
         return result
 
 
@@ -299,20 +318,13 @@ def _scan_github_url(url: str) -> dict:
                 data = resp.read(2_000_001)
             if len(data) > 2_000_000:
                 raise ValueError("Remote file exceeds 2 MB safe scan limit.")
-            text_body = data.decode("utf-8", errors="replace")
             filename = Path(urlparse(raw_url).path).name or "SKILL.md"
+            kind, text_body = read_skill_file(data, filename)
+            if kind != "text":
+                raise ValueError("That URL does not point to a readable text file.")
             findings = scan_text(text_body, rel_file=filename, is_python=filename.lower().endswith(".py"))
-            score, verdict = score_findings(findings)
-            return {
-                "scanner": "SkillGuard",
-                "version": VERSION,
-                "folder": raw_url,
-                "files_scanned": 1,
-                "risk_score": score,
-                "verdict": verdict,
-                "skill_trust": skill_trust(score, findings),
-                "findings": findings,
-            }
+            partial = coverage_finding(".", "only this one file was downloaded, not the rest of the skill")
+            return build_result([partial] + findings, raw_url, 1)
         except HTTPError as exc:
             last_err = f"HTTP {exc.code} fetching {raw_url}"
         except URLError as exc:
@@ -329,11 +341,17 @@ def _offline_chat_reply(question: str, scan_result: dict) -> str:
     folder = scan_result.get("folder") or "this skill"
     trust = max(0, 100 - score)
 
+    if verdict == "INCOMPLETE":
+        gaps = [f.get("why", "") for f in findings if f.get("category") == "coverage"]
+        return (
+            f"I can't call '{folder}' safe: the scan was incomplete. {'; '.join(gaps[:3])}. "
+            "Check those parts yourself before installing."
+        )
+
     if not findings:
         return (
-            f"Good news: '{folder}' scored {trust}/100 trust ({verdict}) with 0 findings. "
-            "No prompt injections, secret reads, or unsafe shell commands were detected. "
-            "You're fine to use it after a quick skim."
+            f"'{folder}' matched none of the scanner's rules ({trust}/100 trust). "
+            "A static scan can't prove it is harmless, so still read SKILL.md and any scripts before using it."
         )
 
     top = sorted(findings, key=lambda f: int(f.get("points") or 0), reverse=True)
@@ -513,1218 +531,7 @@ INDEX_HTML = r"""<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SkillGuard — Static Security &amp; Trust Workbench for AI Agent Skills</title>
 <style>
-  :root{
-    --bg:#09090b;
-    --surface:#111114;
-    --surface-2:#16161a;
-    --line:#23232a;
-    --line-strong:#34343e;
-    --text:#ececf0;
-    --muted:#9a9aa5;
-    --pink:#ececf0;
-    --pink-hover:#ffffff;
-    --green:#7dd3a8;
-    --red:#ff3d00;
-    --ts-black:#1e1e1e;
-    --ts-paper:#fefefe;
-    --ts-pink:#23232a;
-
-    --color-canvas:var(--bg);
-    --color-surface:var(--surface);
-    --color-surface-elevated:var(--surface-2);
-    --color-surface-hover:#2d2d2d;
-    --color-border:var(--line);
-    --color-border-strong:var(--line-strong);
-    --color-text:var(--text);
-    --color-text-muted:var(--muted);
-    --color-code:#ececf0;
-    --color-accent:var(--pink);
-    --color-accent-hover:var(--pink-hover);
-    --color-accent-bright:var(--pink);
-    --color-focus:var(--pink);
-    --color-safe-fg:var(--green);
-    --color-safe-raw:var(--green);
-    --color-review-fg:#f5a524;
-    --color-review-raw:#f5a524;
-    --color-risky-fg:#ff7a52;
-    --color-risky-raw:#ff7a52;
-    --color-danger-fg:var(--red);
-    --color-danger-raw:var(--red);
-
-    --font-sans:"Inter","Segoe UI Variable Text",system-ui,-apple-system,sans-serif;
-    --font-mono:"JetBrains Mono","Cascadia Mono",ui-monospace,Consolas,monospace;
-  }
-
-  *{box-sizing:border-box}
-  html{color-scheme:dark;background:var(--bg)}
-  body{
-    margin:0;min-height:100svh;
-    font-family:var(--font-sans);font-size:13px;line-height:1.45;
-    color:var(--text);background:var(--bg);
-    overflow-x:hidden;-webkit-font-smoothing:antialiased;
-  }
-  ::selection{background:var(--pink);color:#161616}
-  ::-webkit-scrollbar{width:7px;height:7px}
-  ::-webkit-scrollbar-track{background:var(--bg)}
-  ::-webkit-scrollbar-thumb{background:var(--line-strong)}
-  .hidden{display:none !important}
-  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-  .skip-link{position:absolute;left:-9999px;top:8px;z-index:100;background:#fff;color:#000;padding:6px 12px;text-decoration:none}
-  .skip-link:focus{left:8px}
-  :focus-visible{outline:1.5px solid var(--pink);outline-offset:2px}
-
-  /* n8n Floating Pill Header */
-  .topbar-wrap{
-    position:sticky;top:0;z-index:40;padding:0 20px;
-    background:#09090b;border-bottom:1px solid var(--line);
-  }
-  .topbar-pill{
-    max-width:1380px;margin:0 auto;height:48px;padding:0;
-    background:transparent;border:0;border-radius:0;
-    display:flex;align-items:center;justify-content:space-between;gap:16px;
-  }
-  .brand-row{display:flex;align-items:center;gap:9px;white-space:nowrap}
-  .brand-nodes{display:inline-flex;align-items:center;gap:3px}
-  .brand-nodes i{display:inline-block;width:7px;height:7px;border-radius:50%;border:1.5px solid var(--pink)}
-  .brand-nodes i:nth-child(2){background:var(--pink)}
-  .brand-name{margin:0;font-size:14px;font-weight:700;letter-spacing:-0.02em;color:var(--text)}
-  .brand-ver{font-family:var(--font-mono);font-size:11px;color:var(--muted)}
-
-  .nav-tabs{display:flex;align-items:center;gap:4px}
-  .tab-btn{
-    appearance:none;background:transparent;border:0;border-radius:2px;
-    padding:7px 14px;cursor:pointer;font-family:var(--font-mono);font-size:11.5px;
-    letter-spacing:0.06em;text-transform:uppercase;color:var(--muted);
-    display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
-    transition:all 150ms ease;
-  }
-  .tab-btn:hover{color:var(--text);background:rgba(255,255,255,0.06)}
-  .tab-btn[aria-selected="true"]{background:#1b1b22;color:#ffffff;font-weight:600;border-bottom:1px solid #ececf0}
-  .tab-btn[aria-selected="true"] .tab-count{color:#9a9aa5}
-  .tab-count{font-family:var(--font-mono);font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums}
-
-  .more-menu{position:relative}
-  .more-menu > summary{
-    list-style:none;cursor:pointer;user-select:none;border-radius:2px;
-    padding:7px 12px;font-family:var(--font-mono);font-size:11.5px;letter-spacing:0.06em;
-    text-transform:uppercase;color:var(--muted);white-space:nowrap;
-  }
-  .more-menu > summary::-webkit-details-marker{display:none}
-  .more-menu > summary:hover{color:var(--text);background:rgba(255,255,255,0.06)}
-  .more-popover{
-    position:absolute;right:0;top:calc(100% + 8px);z-index:60;min-width:196px;
-    background:#111114;border:1px solid var(--line-strong);border-radius:3px;
-    padding:5px;display:flex;flex-direction:column;gap:2px;box-shadow:0 18px 44px rgba(0,0,0,0.75);
-  }
-  .more-popover .tab-btn{width:100%;justify-content:space-between;border-radius:6px;padding:8px 10px}
-
-  .top-right{display:flex;align-items:center;gap:10px}
-  .status-pill{
-    font-family:var(--font-mono);font-size:11px;color:var(--muted);white-space:nowrap;
-  }
-  .pink-cta{
-    appearance:none;background:var(--pink);color:#161616;border:0;border-radius:2px;
-    padding:7px 16px;cursor:pointer;font-family:var(--font-mono);font-size:11.5px;font-weight:700;
-    letter-spacing:0.06em;text-transform:uppercase;white-space:nowrap;
-    transition:background-color 140ms ease;
-  }
-  .pink-cta:hover{background:var(--pink-hover)}
-
-  main{max-width:1380px;margin:0 auto;padding:8px 20px 44px}
-  .stack{display:grid;gap:16px}
-  .stack > *{min-width:0}
-
-  /* Main Split Workbench (Left typesafe.ai rail + Right n8n canvas & inspector) */
-  .wb-grid{
-    display:grid;grid-template-columns:280px minmax(0,1fr);gap:14px;align-items:start;
-  }
-
-  /* typesafe.ai Retro OS Window (0px radius, solid #1e1e1e title bar, 1px border) */
-  .ts-win{
-    background:var(--surface);border:1px solid var(--line-strong);border-radius:0;
-  }
-  .ts-titlebar{
-    background:#0d0d10;border-bottom:1px solid var(--line);
-    padding:6px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;
-    font-family:var(--font-mono);font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#fafafa;
-  }
-  .ts-body{padding:12px}
-
-  /* typesafe.ai Jev.Confidence cell matrix */
-  .conf-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:8px}
-  .conf-cell{height:14px;border:1px solid var(--line-strong);background:#2a2a2a}
-  .conf-cell.pass{background:var(--green);border-color:var(--green)}
-  .conf-cell.flag{background:var(--red);border-color:var(--red)}
-
-  .sample-group-title{
-    font-family:var(--font-mono);font-size:11px;font-weight:600;letter-spacing:0.08em;
-    text-transform:uppercase;color:var(--muted);margin:10px 0 6px;
-  }
-  .sample-group-title:first-child{margin-top:0}
-  .sample-list{display:flex;flex-direction:column;gap:4px}
-  .sample-item{
-    appearance:none;width:100%;text-align:left;background:#111114;border:1px solid var(--line);
-    border-radius:2px;padding:5px 11px;cursor:pointer;
-    font-family:var(--font-mono);font-size:11.5px;color:var(--muted);
-    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:all 140ms ease;
-  }
-  .sample-item:hover{color:#fff;border-color:var(--line-strong)}
-  .sample-item.active{background:#1b1b22;color:#ffffff;border-color:#3f3f4a;border-left:2px solid #ececf0;font-weight:600}
-
-  /* Command bar inside right pane */
-  .cmd-strip{
-    display:flex;align-items:center;gap:8px;margin-bottom:12px;
-  }
-  .mode-seg{display:inline-flex;background:#111114;border:1px solid var(--line);border-radius:2px;padding:2px}
-  .mode-seg button{
-    appearance:none;background:transparent;border:0;border-radius:2px;padding:5px 12px;cursor:pointer;
-    font-family:var(--font-mono);font-size:11.5px;color:var(--muted);
-  }
-  .mode-seg button.active{background:var(--pink);color:#161616;font-weight:700}
-  .wb-input{
-    flex:1;min-width:0;height:36px;background:#111114;border:1px solid var(--line);
-    border-radius:2px;padding:0 14px;color:var(--text);font-family:var(--font-mono);font-size:12.5px;
-  }
-  .wb-input:focus{border-color:var(--pink);outline:none}
-
-  /* n8n Dotted Workflow Canvas (exact 18x18 r=1.5 dot grid) */
-  .n8n-canvas{
-    position:relative;border:1px solid var(--line);border-radius:3px;
-    background-color:#0c0c0f;
-    background-image:radial-gradient(#23232a 1.1px, transparent 1.1px);
-    background-size:18px 18px;
-    padding:16px;overflow-x:auto;
-  }
-  .n8n-head{
-    display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
-    margin-bottom:12px;
-  }
-  .n8n-verdict-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-  .score-num{
-    font-family:var(--font-mono);font-size:32px;font-weight:700;line-height:1;
-    color:var(--text);font-variant-numeric:tabular-nums;
-  }
-  .verdict-badge{
-    font-family:var(--font-mono);font-size:11.5px;font-weight:700;letter-spacing:0.08em;
-    padding:3px 10px;border-radius:2px;border:1px solid var(--line-strong);
-  }
-  .verdict-badge.danger{background:rgba(229,72,77,0.16);color:#ff7a7e;border-color:var(--red)}
-  .verdict-badge.safe{background:rgba(34,197,94,0.14);color:var(--green);border-color:var(--green)}
-  .verdict-meta{font-family:var(--font-mono);font-size:11.5px;color:var(--muted)}
-
-  /* SVG + HTML n8n Workflow DAG */
-  .dag-stage{position:relative;min-width:740px;height:260px}
-  .dag-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-  .n8n-node{
-    position:absolute;background:#16161a;border:1px solid #34343e;
-    display:flex;flex-direction:column;align-items:center;justify-content:center;
-    cursor:pointer;transition:transform 140ms ease,border-color 150ms ease;
-    user-select:none;
-  }
-  .n8n-node:hover{transform:translateY(-2px);border-color:var(--pink)}
-  .n8n-node.passed{border-color:var(--green)}
-  .n8n-node.flagged{border-color:var(--red)}
-  .n8n-node.trigger{width:68px;height:68px;border-radius:3px}
-  .n8n-node.action{width:68px;height:68px;border-radius:12px}
-  .n8n-node.gate{width:152px;height:62px;border-radius:3px;flex-direction:row;gap:8px;padding:0 12px}
-  .n8n-node.sub{width:50px;height:50px;border-radius:9999px}
-  .node-icon{font-family:var(--font-mono);font-size:15px;font-weight:700;color:#fafafa}
-  .node-badge{
-    position:absolute;right:-6px;bottom:-6px;width:18px;height:18px;border-radius:50%;
-    display:grid;place-items:center;font-family:var(--font-mono);font-size:10px;font-weight:700;
-  }
-  .node-badge.ok{background:var(--green);color:#0b1f12}
-  .node-badge.hit{background:var(--red);color:#fff}
-  .node-label{
-    position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);
-    white-space:nowrap;text-align:center;font-size:11px;font-weight:500;color:#fafafa;
-  }
-  .node-sub{display:block;font-family:var(--font-mono);font-size:10px;color:var(--muted)}
-
-  /* n8n Canvas Sticky Note */
-  .sticky-note{
-    position:absolute;right:12px;top:8px;width:230px;
-    background:#16161a;border:1px solid #23232a;border-radius:2px;overflow:hidden;
-  }
-  .sticky-head{
-    background:#1b1b21;padding:5px 10px;font-family:var(--font-mono);font-size:10px;
-    letter-spacing:0.08em;text-transform:uppercase;color:#d4d4d8;
-  }
-  .sticky-body{padding:8px 10px;font-size:11.5px;color:#d4d4d8;line-height:1.4}
-
-  /* Findings table inside typesafe.ai retro window */
-  .table-wrap{width:100%;overflow-x:auto}
-  table{width:100%;border-collapse:collapse;font-size:12.5px}
-  th{
-    text-align:left;padding:8px 10px 8px 0;font-family:var(--font-mono);font-size:11px;
-    text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line);white-space:nowrap;
-  }
-  th.num,td.num{text-align:right;font-variant-numeric:tabular-nums}
-  td{padding:8px 10px 8px 0;border-bottom:1px solid rgba(48,48,48,0.7);vertical-align:top;color:var(--text)}
-  td.rule-cell,td.loc-cell,.ci-cell{white-space:nowrap;font-family:var(--font-mono);font-size:12px}
-  .sev-flag{font-family:var(--font-mono);font-size:11.5px;color:var(--red);font-weight:700;white-space:nowrap}
-  .sev-med{font-family:var(--font-mono);font-size:11.5px;color:var(--muted);white-space:nowrap}
-  .ev-toggle{cursor:pointer}
-  .ev-toggle:hover{background:#262626}
-  .ev-detail td{padding:8px 10px;background:#09090b;font-family:var(--font-mono);font-size:12px;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
-  .empty-state{padding:16px 0 !important;color:var(--muted)}
-
-  .actions-menu{position:relative}
-  .actions-menu > summary{
-    list-style:none;cursor:pointer;font-family:var(--font-mono);font-size:11px;
-    color:var(--muted);padding:4px 10px;border:1px solid var(--line);border-radius:2px;
-  }
-  .actions-menu > summary::-webkit-details-marker{display:none}
-  .actions-menu > summary:hover{color:#fff;border-color:var(--pink)}
-  .actions-popover{
-    position:absolute;right:0;top:calc(100% + 6px);z-index:40;min-width:168px;
-    background:#111114;border:1px solid var(--line-strong);border-radius:2px;padding:4px;
-    display:flex;flex-direction:column;box-shadow:0 16px 40px rgba(0,0,0,0.8);
-  }
-  .actions-popover .btn{
-    width:100%;justify-content:flex-start;background:transparent;border:0;color:var(--text);
-    font-family:var(--font-mono);font-size:11.5px;padding:7px 8px;border-radius:5px;min-height:0;
-  }
-  .actions-popover .btn:hover{background:#303030}
-
-  /* Secondary tabs */
-  .panel{background:#111114;border:1px solid var(--line);border-radius:2px;padding:18px;min-width:0}
-  .panel h2{margin:0;font-size:15px;font-weight:600;letter-spacing:-0.015em;color:var(--text)}
-  .panel h3{margin:0;font-family:var(--font-mono);font-size:11px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted)}
-  .muted{color:var(--muted)}
-  .num{font-variant-numeric:tabular-nums}
-  .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-  .between{justify-content:space-between}
-  .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-  .kpi-card{
-    background:#111114;border:1px solid var(--line);border-radius:2px;padding:14px 16px;min-width:0;
-    display:flex;flex-direction:column;justify-content:space-between;
-  }
-  .kpi-title{font-family:var(--font-mono);font-size:10.5px;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted)}
-  .kpi-value{font-family:var(--font-mono);font-size:26px;font-weight:700;letter-spacing:-0.02em;color:var(--text);margin:6px 0 4px;line-height:1;font-variant-numeric:tabular-nums}
-  .kpi-note{font-size:11.5px;color:var(--muted)}
-  .two-col,.split-equal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
-  .seg{display:inline-flex;background:#09090b;border:1px solid var(--line);border-radius:2px;padding:2px}
-  .seg button{appearance:none;background:transparent;border:0;border-radius:2px;padding:5px 12px;cursor:pointer;font-family:var(--font-mono);font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);transition:all 150ms var(--ease-veyven)}
-  .seg button:hover{color:var(--text)}
-  .seg button.active{background:#1b1b22;color:#ffffff;font-weight:600}
-  .nowrap-code{white-space:nowrap;font-family:var(--font-mono);font-size:11px;padding:1px 5px;border:1px solid var(--line);border-radius:2px;color:var(--muted);display:inline-block;margin:1px 2px 1px 0}
-  .mut-bar-wrap{display:inline-flex;align-items:center;gap:8px}
-  .mut-track{width:54px;height:3px;background:#23232a;overflow:hidden;display:inline-block}
-  .mut-fill{height:100%;display:block;transition:width 420ms var(--ease-veyven)}
-  section[role="tabpanel"]:not(.hidden){animation:rowStagger 260ms var(--ease-veyven) both}
-  .field{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
-  label{font-family:var(--font-mono);font-size:11px;color:var(--muted)}
-  input[type=text],input[type=password],input[type=url],textarea,select{
-    width:100%;min-height:36px;background:#09090b;border:1px solid var(--line);
-    color:var(--text);border-radius:6px;padding:6px 10px;font-family:var(--font-mono);font-size:12.5px;
-  }
-  textarea{min-height:110px;resize:vertical}
-  .btn{
-    appearance:none;cursor:pointer;min-height:34px;padding:6px 14px;border-radius:2px;
-    background:var(--pink);border:0;color:#161616;font-family:var(--font-mono);font-size:11.5px;font-weight:700;
-    display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;
-  }
-  .btn:hover{background:var(--pink-hover)}
-  .btn.secondary{background:#16161a;border:1px solid var(--line);color:var(--text)}
-  .btn.secondary:hover{border-color:var(--pink)}
-  .btn.sm{min-height:28px;padding:4px 10px;font-size:11px}
-  .btn:disabled{opacity:0.5;cursor:wait}
-  .notice{padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:#111114;color:var(--muted);font-size:12.5px}
-  .notice.error{border-color:var(--red);color:#ff8a8e}
-  .pill{display:inline-flex;align-items:center;padding:2px 8px;border-radius:2px;font-family:var(--font-mono);font-size:11px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
-  .pill.DANGEROUS,.pill.grade-d{color:var(--red);border-color:var(--red)}
-  .pill.SAFE,.pill.grade-a{color:var(--green);border-color:var(--green)}
-  .criteria-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:8px}
-  .crit-cell{background:#09090b;border:1px solid var(--line);padding:8px}
-  .crit-cell span{display:block;font-family:var(--font-mono);font-size:10.5px;color:var(--muted)}
-  .crit-cell strong{display:block;margin-top:2px;font-family:var(--font-mono);font-size:12.5px;color:var(--text)}
-  .checks-row{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:10px}
-  .check-item{font-family:var(--font-mono);font-size:11px;color:var(--muted)}
-  .check-item.ok{color:var(--green)}
-  .check-item.fail{color:var(--red)}
-  .rule-chips{display:flex;flex-wrap:wrap;gap:6px}
-  .rule-chip{font-family:var(--font-mono);font-size:11px;padding:1px 6px;border:1px solid var(--line);border-radius:4px;color:var(--muted);white-space:nowrap}
-  .matrix{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-  .mcell{background:#09090b;border:1px solid var(--line);border-radius:2px;padding:12px}
-  .mcell b{display:block;font-family:var(--font-mono);font-size:22px;font-variant-numeric:tabular-nums}
-  .mcell span{display:block;margin-top:4px;font-family:var(--font-mono);font-size:11px;color:var(--muted)}
-  .timeline{display:grid;gap:10px}
-  .t-card{background:#09090b;border:1px solid var(--line);border-radius:2px;padding:12px;display:grid;gap:4px}
-  pre{background:#09090b;border:1px solid var(--line);border-radius:6px;padding:12px;overflow:auto;font-family:var(--font-mono);font-size:12px;color:var(--text);max-height:360px}
-
-  @media(max-width:960px){
-    .wb-grid{grid-template-columns:1fr}
-    .status-pill{display:none}
-    .kpis,.matrix{grid-template-columns:repeat(2,minmax(0,1fr))}
-    .two-col,.split-equal{grid-template-columns:1fr}
-  }
-  @media(prefers-reduced-motion:reduce){*{transition:none !important}}
-
-  /* === MOTION SYSTEM (Veyven easing + Shift5 + Igloo + Emotion + Heron + Hermes) === */
-  :root{
-    --ease-veyven:cubic-bezier(0.68,0.02,0.2,1);
-    --flag-orange:#ff3d00;
-  }
-  body{
-    background-image:
-      linear-gradient(rgba(255,255,255,0.024) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255,255,255,0.024) 1px, transparent 1px);
-    background-size:44px 44px;
-  }
-  #motionCanvas{
-    position:fixed;inset:0;width:100vw;height:100vh;z-index:0;pointer-events:none;opacity:0.9;
-  }
-  .topbar-wrap,.app-shell{position:relative;z-index:10}
-
-  /* Shift5 orbital wireframe + Veyven 1px rule preloader */
-  #preloader{
-    position:fixed;inset:0;z-index:200;background:#0e0e10;
-    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
-    transition:opacity 520ms var(--ease-veyven),visibility 520ms var(--ease-veyven);
-  }
-  #preloader.done{opacity:0;visibility:hidden;pointer-events:none}
-  .pre-orbit{width:68px;height:68px;animation:orbitSpin 1.8s linear infinite}
-  @keyframes orbitSpin{to{transform:rotate(360deg)}}
-  .pre-rule{width:140px;height:1px;background:rgba(255,255,255,0.14);overflow:hidden}
-  .pre-rule-fill{
-    height:100%;width:100%;background:#fafafa;transform-origin:left center;
-    animation:leadSweep 780ms var(--ease-veyven) forwards;
-  }
-  @keyframes leadSweep{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-  .pre-label{
-    font-family:var(--font-mono);font-size:10.5px;letter-spacing:0.18em;text-transform:uppercase;
-    color:var(--muted);
-  }
-
-  /* Igloo + Heron 4-corner mono HUD */
-  .hud-corner{
-    position:fixed;z-index:20;pointer-events:none;
-    font-family:var(--font-mono);font-size:10.5px;letter-spacing:0.12em;text-transform:uppercase;
-    color:rgba(154,154,165,0.72);font-variant-numeric:tabular-nums;user-select:none;
-  }
-  .hud-bl{bottom:10px;left:16px}
-  .hud-br{bottom:10px;right:16px}
-
-  /* Shift5 live binary/telemetry matrix (01-06 lock to PASS/FLAG; orange ONLY on FLAG) */
-  .sweep-matrix{
-    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:12px;
-  }
-  .sweep-row{
-    background:#1b1b1f;border:1px solid var(--line);padding:7px 10px;
-    display:flex;align-items:center;justify-content:space-between;gap:8px;
-    font-family:var(--font-mono);font-size:11px;
-    transition:border-color 280ms var(--ease-veyven),background-color 280ms var(--ease-veyven);
-  }
-  .sweep-row.is-flag{border-color:var(--flag-orange);background:rgba(255,61,0,0.08)}
-  .sweep-name{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .sweep-val{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
-  .sweep-val.pass{color:var(--muted)}
-  .sweep-val.flag{color:var(--flag-orange);font-weight:700}
-  .sweep-val.scan{color:#d4d4d8}
-  .dot-hollow{width:6px;height:6px;border:1px solid var(--muted);border-radius:50%;display:inline-block}
-  .dot-flag{width:6px;height:6px;background:var(--flag-orange);display:inline-block}
-
-  /* Orange strictly for FLAG/critical states */
-  .conf-cell.flag,.node-badge.hit{background:var(--flag-orange);border-color:var(--flag-orange)}
-  .n8n-node.flagged{border-color:var(--flag-orange)}
-  .verdict-badge.danger{border-color:var(--flag-orange);color:var(--flag-orange);background:rgba(255,61,0,0.12)}
-  .sev-flag{color:var(--flag-orange)}
-
-  /* Findings stagger reveal (Veyven easing) */
-  @keyframes rowStagger{
-    from{opacity:0;transform:translateY(6px)}
-    to{opacity:1;transform:none}
-  }
-  tr.stagger-in{
-    animation:rowStagger 320ms var(--ease-veyven) both;
-    animation-delay:calc(var(--i, 0) * 35ms);
-  }
-
-  @media(max-width:860px){
-    .sweep-matrix{grid-template-columns:repeat(2,minmax(0,1fr))}
-    .hud-bl,.hud-br{display:none}
-  }
-  @media(prefers-reduced-motion:reduce){
-    #preloader{display:none !important}
-    .pre-orbit,.pre-rule-fill,tr.stagger-in{animation:none !important}
-  }
-
-  /* Dynamic interactivity: animated DAG flow, active filter state, drag-drop zone */
-  @keyframes dagFlow{to{stroke-dashoffset:-24}}
-  .dag-flow-hit{stroke-dasharray:6 6;animation:dagFlow 0.9s linear infinite}
-  .n8n-node.selected{box-shadow:0 0 0 2px #ececf0;transform:translateY(-2px)}
-  .sweep-row{cursor:pointer}
-  .sweep-row:hover{border-color:#3f3f4a}
-  .sweep-row.selected{border-color:#ececf0;background:#1b1b22}
-  .conf-cell{cursor:pointer;transition:transform 120ms ease}
-  .conf-cell:hover{transform:scaleY(1.25)}
-  .filter-pill{
-    display:inline-flex;align-items:center;gap:6px;padding:2px 8px;
-    background:#1b1b22;border:1px solid #3f3f4a;border-radius:2px;
-    font-family:var(--font-mono);font-size:10.5px;color:#ececf0;cursor:pointer;
-  }
-  .filter-pill:hover{border-color:var(--flag-orange)}
-  .drop-active{outline:1.5px dashed var(--flag-orange) !important;outline-offset:-4px}
-  @media(prefers-reduced-motion:reduce){.dag-flow-hit{animation:none !important}}
-
-  /* === MINECRAFT + MEDIEVAL SCRIPT THEME (toggleable via body.theme-medieval) === */
-  body.theme-medieval{
-    --bg:#181613;
-    --surface:#231f1a;
-    --surface-2:#2c261f;
-    --line:#4a4033;
-    --line-strong:#6b5c47;
-    --text:#f3e9d2;
-    --muted:#b8aa8f;
-    --gold:#e5b94c;
-    --emerald:#46d178;
-    --redstone:#eb4435;
-    --enchant:#b180ff;
-    --flag-orange:#eb4435;
-
-    background-color:#171512;
-    background-image:
-      linear-gradient(rgba(229,185,76,0.03) 2px, transparent 2px),
-      linear-gradient(90deg, rgba(229,185,76,0.03) 2px, transparent 2px),
-      radial-gradient(ellipse 70% 45% at 50% 0%, rgba(177,128,255,0.08), transparent 65%);
-    background-size:32px 32px, 32px 32px, 100% 100%;
-    font-family:"Palatino Linotype","Book Antiqua",Georgia,serif;
-  }
-
-  body.theme-medieval .topbar-wrap{
-    background:#1a1713;
-    border-bottom:3px solid #3c3429;
-    box-shadow:0 3px 0 #0d0b09;
-  }
-  body.theme-medieval .brand-name{
-    font-family:"Palatino Linotype","Book Antiqua",Georgia,serif;
-    font-size:17px;letter-spacing:0.06em;color:var(--gold);
-    text-shadow:2px 2px 0 #0b0907;
-  }
-  body.theme-medieval .brand-nodes i{
-    border-radius:0;border-color:var(--gold);
-  }
-  body.theme-medieval .brand-nodes i:nth-child(2){background:var(--emerald)}
-
-  /* Minecraft 3D pixel-bevel stone/oak blocks */
-  body.theme-medieval .ts-win,
-  body.theme-medieval .panel,
-  body.theme-medieval .kpi-card,
-  body.theme-medieval .n8n-canvas{
-    border-radius:0 !important;
-    background:#231f19;
-    border:2px solid #0e0c0a;
-    box-shadow:
-      inset 2px 2px 0 #4a4033,
-      inset -2px -2px 0 #14110d,
-      0 4px 0 #0c0a08;
-  }
-  body.theme-medieval .n8n-canvas{
-    background-color:#1c1914;
-    background-image:radial-gradient(#3d352a 1.4px, transparent 1.4px);
-    background-size:16px 16px;
-  }
-  body.theme-medieval .ts-titlebar{
-    background:#171410;
-    border-bottom:2px solid #3d3428;
-    color:var(--gold);
-    font-family:var(--font-mono);
-    letter-spacing:0.12em;
-    text-shadow:1px 1px 0 #090806;
-  }
-
-  /* Enchanted medieval scroll upload box */
-  body.theme-medieval #uploadModeBox{
-    background:linear-gradient(135deg, #29221a 0%, #211c16 55%, #261d2b 100%) !important;
-    border:2px solid var(--gold) !important;
-    border-radius:0 !important;
-    box-shadow:
-      inset 2px 2px 0 rgba(229,185,76,0.28),
-      inset -2px -2px 0 #120f0b,
-      0 0 18px rgba(177,128,255,0.16);
-    position:relative;
-  }
-  body.theme-medieval #uploadModeBox::before{
-    content:"✦";
-    position:absolute;top:8px;right:12px;color:var(--enchant);
-    font-size:13px;opacity:0.85;
-  }
-
-  /* Blocky Minecraft raised buttons */
-  body.theme-medieval .pink-cta,
-  body.theme-medieval .btn{
-    border-radius:0 !important;
-    background:#3d3529 !important;
-    color:var(--gold) !important;
-    border:2px solid #0e0c0a !important;
-    box-shadow:inset 2px 2px 0 #665845, inset -2px -2px 0 #1f1a14;
-    font-family:var(--font-mono);
-    text-shadow:1px 1px 0 #0e0c0a;
-    transition:transform 80ms ease,background-color 120ms ease;
-  }
-  body.theme-medieval .pink-cta:hover,
-  body.theme-medieval .btn:hover{
-    background:#4d4334 !important;color:#fff4d2 !important;
-  }
-  body.theme-medieval .pink-cta:active,
-  body.theme-medieval .btn:active{
-    transform:translateY(2px);
-    box-shadow:inset 2px 2px 0 #1f1a14, inset -2px -2px 0 #665845;
-  }
-
-  body.theme-medieval .tab-btn,
-  body.theme-medieval .sample-item,
-  body.theme-medieval .mode-seg button,
-  body.theme-medieval .seg button{
-    border-radius:0 !important;
-    font-family:var(--font-mono);
-  }
-  body.theme-medieval .tab-btn[aria-selected="true"],
-  body.theme-medieval .mode-seg button.active,
-  body.theme-medieval .seg button.active{
-    background:#352e24 !important;
-    color:var(--gold) !important;
-    border-bottom:2px solid var(--gold) !important;
-  }
-  body.theme-medieval .sample-item{
-    background:#1b1813;border:1px solid #352e24;color:var(--muted);
-  }
-  body.theme-medieval .sample-item.active{
-    background:#332b21 !important;color:var(--gold) !important;
-    border-color:var(--gold) !important;border-left:3px solid var(--gold) !important;
-  }
-
-  /* Medieval DAG nodes (oak & iron tiles) */
-  body.theme-medieval .n8n-node{
-    border-radius:0 !important;
-    background:#2a241c !important;
-    border:2px solid #594c3a !important;
-    box-shadow:inset 2px 2px 0 #473d2f, inset -2px -2px 0 #16130e;
-  }
-  body.theme-medieval .n8n-node.passed{border-color:var(--emerald) !important}
-  body.theme-medieval .n8n-node.flagged{border-color:var(--redstone) !important;box-shadow:inset 2px 2px 0 rgba(235,68,53,0.35), 0 0 12px rgba(235,68,53,0.25)}
-  body.theme-medieval .sticky-note{
-    border-radius:0 !important;background:#29231b !important;
-    border:2px solid #4a4033 !important;
-    box-shadow:inset 1px 1px 0 #5e5140;
-  }
-  body.theme-medieval .sticky-head{
-    background:#1a1611 !important;color:var(--gold) !important;border-bottom:1px solid #3d3428;
-  }
-  body.theme-medieval .sweep-row{
-    border-radius:0;background:#1b1813;border:1px solid #3d3428;
-  }
-  body.theme-medieval .sweep-row.is-flag{
-    border-color:var(--redstone);background:rgba(235,68,53,0.14);
-  }
-  body.theme-medieval .score-num{
-    color:var(--gold);text-shadow:2px 2px 0 #0d0b08;
-  }
-  body.theme-medieval .verdict-badge.danger{
-    border-radius:0;border-color:var(--redstone);color:#ff867c;background:rgba(235,68,53,0.16);
-  }
-  body.theme-medieval .verdict-badge.safe{
-    border-radius:0;border-color:var(--emerald);color:var(--emerald);background:rgba(70,209,120,0.14);
-  }
-  body.theme-medieval input[type=text],
-  body.theme-medieval input[type=url],
-  body.theme-medieval textarea,
-  body.theme-medieval select{
-    border-radius:0 !important;background:#16130f !important;border:2px solid #3d3428 !important;color:var(--text) !important;
-  }
-  body.theme-medieval input:focus,
-  body.theme-medieval textarea:focus{
-    border-color:var(--gold) !important;
-  }
-
-  .theme-toggle-btn{
-    appearance:none;background:#1b1b22;border:1px solid var(--line-strong);
-    color:var(--text);font-family:var(--font-mono);font-size:11px;letter-spacing:0.06em;
-    padding:5px 10px;cursor:pointer;white-space:nowrap;
-  }
-  body.theme-medieval .theme-toggle-btn{
-    background:#332b20;border:2px solid #0e0c0a;color:var(--gold);
-    box-shadow:inset 1px 1px 0 #5e5140, inset -1px -1px 0 #17140f;
-  }
-
-  /* === PRE-LOAD INTERACTIVE MINECRAFT SCROLL WITH RED RIBBON === */
-  #entryGate{
-    position:fixed;inset:0;z-index:160;
-    background-color:#09090b;
-    background-image:
-      radial-gradient(ellipse 46% 58% at 50% 46%, rgba(44,35,25,0.52) 0%, rgba(13,12,11,0.97) 64%, #09090b 100%);
-    display:flex;flex-direction:column;align-items:center;justify-content:center;
-    gap:20px;padding:24px;
-    transition:opacity 420ms var(--ease-veyven),visibility 420ms var(--ease-veyven);
-  }
-  #entryGate.dismissed{opacity:0;visibility:hidden;pointer-events:none}
-
-  .mc-scroll-stage{
-    position:relative;width:min(380px, 88vw);
-    display:flex;flex-direction:column;align-items:center;
-    filter:drop-shadow(0 28px 48px rgba(0,0,0,0.84));
-    user-select:none;
-  }
-  .mc-scroll-stage.over{
-    filter:drop-shadow(0 28px 54px rgba(0,0,0,0.9)) drop-shadow(0 0 20px rgba(220,38,38,0.35));
-  }
-
-  .scroll-roll-svg{
-    display:block;width:100%;height:auto;image-rendering:pixelated;
-    position:relative;z-index:3;cursor:pointer;
-  }
-
-  /* Unrolling parchment sheet between top and bottom rolls */
-  .scroll-sheet-clip{
-    width:83%;margin:-4px 0 -4px;
-    height:0;overflow:hidden;position:relative;z-index:2;
-    transition:height 620ms var(--ease-veyven);
-  }
-  .mc-scroll-stage.is-open .scroll-sheet-clip{
-    height:278px;
-  }
-  .scroll-sheet-bg{
-    position:absolute;inset:0;width:100%;height:278px;
-    display:block;image-rendering:pixelated;pointer-events:none;
-  }
-
-  .mc-scroll-ink{
-    position:relative;z-index:3;height:278px;
-    padding:18px 26px 16px;
-    display:flex;flex-direction:column;justify-content:space-between;
-    color:#17130f;
-    font-family:"Cascadia Mono","JetBrains Mono",ui-monospace,Consolas,monospace;
-    font-size:13.5px;line-height:1.52;letter-spacing:-0.01em;text-align:left;
-    opacity:0;transform:translateY(-6px);
-    transition:opacity 320ms var(--ease-veyven) 220ms, transform 320ms var(--ease-veyven) 220ms;
-  }
-  .mc-scroll-stage.is-open .mc-scroll-ink{
-    opacity:1;transform:none;
-  }
-  .mc-scroll-top{text-align:right;font-size:12.5px;font-weight:700;color:#241d15}
-  .mc-scroll-rule{border:0;border-top:2px dashed #241d15;margin:7px 0 0;opacity:0.8}
-  .mc-scroll-body{flex:1;display:flex;flex-direction:column;gap:14px;justify-content:center;padding:8px 0}
-  .mc-scroll-body p{margin:0;color:#17130f;font-weight:600}
-  .mc-scroll-muted{font-size:11.5px;color:#5c4e38;font-weight:600}
-
-  /* Crimson-red pixel ribbon & wax seal centered over the closed scroll */
-  .scroll-ribbon-btn{
-    appearance:none;background:none;border:0;padding:0;margin:0;cursor:pointer;
-    position:absolute;left:50%;top:50%;
-    transform:translate(-50%, -44%);
-    width:92px;z-index:10;
-    filter:drop-shadow(0 6px 12px rgba(0,0,0,0.6));
-    transition:transform 280ms var(--ease-veyven),opacity 260ms var(--ease-veyven);
-  }
-  .scroll-ribbon-btn:hover{transform:translate(-50%, -46%) scale(1.05)}
-  .scroll-ribbon-btn:active{transform:translate(-50%, -43%) scale(0.97)}
-  .mc-scroll-stage.is-open .scroll-ribbon-btn{
-    opacity:0;pointer-events:none;transform:translate(-50%, -44%) scale(1.14);
-  }
-  .scroll-ribbon-svg{display:block;width:100%;height:auto;image-rendering:pixelated}
-
-  .mc-seal-hint{
-    font-family:var(--font-mono);font-size:11.5px;letter-spacing:0.1em;text-transform:uppercase;
-    color:#b8aa8f;text-align:center;
-    transition:opacity 240ms ease;
-  }
-  .mc-scroll-stage.is-open ~ .mc-seal-hint{opacity:0;height:0;overflow:hidden;margin:-10px 0}
-
-  /* Classic Minecraft stone buttons underneath */
-  .mc-stone-row{
-    display:flex;align-items:center;justify-content:center;gap:10px;
-    width:min(380px, 88vw);
-    opacity:0;transform:translateY(8px);pointer-events:none;
-    transition:opacity 320ms var(--ease-veyven) 240ms, transform 320ms var(--ease-veyven) 240ms;
-  }
-  .mc-stone-row.visible{opacity:1;transform:none;pointer-events:auto}
-  .mc-stone-btn{
-    flex:1;appearance:none;cursor:pointer;height:38px;padding:0 12px;
-    background:linear-gradient(180deg, #868686 0%, #737373 100%);
-    border:2px solid #000000;border-radius:0;
-    box-shadow:inset 2px 2px 0 #b4b4b4, inset -2px -3px 0 #4c4c4c;
-    color:#ffffff;
-    font-family:"Cascadia Mono","JetBrains Mono",ui-monospace,Consolas,monospace;
-    font-size:12.5px;font-weight:700;
-    text-shadow:2px 2px 0 #383838;
-    display:inline-flex;align-items:center;justify-content:center;
-    white-space:nowrap;user-select:none;
-    transition:background 100ms ease,transform 60ms ease;
-  }
-  .mc-stone-btn:hover{
-    background:linear-gradient(180deg, #7e8cc4 0%, #6673a8 100%);
-    box-shadow:inset 2px 2px 0 #a8b6eb, inset -2px -3px 0 #47517a;
-    color:#ffffa0;
-  }
-  .mc-stone-btn:active{
-    transform:translateY(1px);
-    box-shadow:inset 2px 2px 0 #4c4c4c, inset -2px -2px 0 #b4b4b4;
-  }
-
-  /* Small golden star-glow burst when the scroll opens */
-  .scroll-stars{
-    position:absolute;inset:-22px -28px;pointer-events:none;z-index:12;
-  }
-  .scroll-star{
-    position:absolute;color:#fff3b0;font-size:14px;line-height:1;
-    opacity:0;transform:scale(0.25) rotate(-18deg);
-    text-shadow:0 0 8px rgba(255,230,130,0.95), 0 0 18px rgba(245,185,66,0.75);
-    transition:opacity 220ms ease,transform 260ms var(--ease-veyven);
-  }
-  .scroll-star.s1{top:6px;left:12px;font-size:15px}
-  .scroll-star.s2{top:18px;right:8px;font-size:12px}
-  .scroll-star.s3{top:46%;right:-6px;font-size:11px}
-  .scroll-star.s4{bottom:26px;left:6px;font-size:13px}
-  .scroll-star.s5{top:-6px;left:52%;font-size:10px}
-
-  @keyframes starBloom{
-    0%{opacity:0;transform:scale(0.2) rotate(-20deg)}
-    45%{opacity:1;transform:scale(1.22) rotate(8deg)}
-    100%{opacity:0.78;transform:scale(0.95) rotate(0deg)}
-  }
-  @keyframes starTwinkle{
-    0%,100%{opacity:0.72;transform:scale(0.95)}
-    50%{opacity:1;transform:scale(1.12)}
-  }
-  .mc-scroll-stage.is-open .scroll-star{
-    animation:
-      starBloom 520ms var(--ease-veyven) var(--d, 140ms) forwards,
-      starTwinkle 2.4s ease-in-out calc(var(--d, 140ms) + 520ms) infinite;
-  }
-  .mc-scroll-stage.is-open{
-    filter:drop-shadow(0 28px 48px rgba(0,0,0,0.84)) drop-shadow(0 0 22px rgba(245,214,128,0.16));
-  }
-
-  .gh-link{
-    font-family:var(--font-mono);font-size:11px;letter-spacing:0.06em;
-    color:var(--muted);text-decoration:none;white-space:nowrap;
-    transition:color 140ms ease;
-  }
-  .gh-link:hover{color:#ffffff;text-decoration:underline}
-  .gate-url-row{
-    display:flex;align-items:center;gap:8px;width:min(380px, 88vw);
-    opacity:0;transform:translateY(6px);pointer-events:none;
-    transition:opacity 320ms var(--ease-veyven) 280ms, transform 320ms var(--ease-veyven) 280ms;
-  }
-  .gate-url-row.visible{opacity:1;transform:none;pointer-events:auto}
-  .gate-url-input{
-    flex:1;min-width:0;height:36px;padding:0 10px;
-    background:#141311;border:2px solid #000000;border-radius:0;
-    box-shadow:inset 2px 2px 0 #0a0908, inset -1px -1px 0 #3a3630;
-    color:#f3e9d2;font-family:"Cascadia Mono","JetBrains Mono",ui-monospace,Consolas,monospace;
-    font-size:12px;
-  }
-  .gate-url-input::placeholder{color:#8c8270}
-  .gate-url-input:focus{outline:none;border-color:#e5b94c}
-  .gate-url-btn{
-    flex:0 0 auto;height:36px;padding:0 14px;
-  }
-  .gate-gh-link{
-    margin-top:-6px;opacity:0;pointer-events:none;
-    font-family:var(--font-mono);font-size:11px;letter-spacing:0.06em;
-    color:#a89b82;text-decoration:none;
-    transition:opacity 300ms var(--ease-veyven) 260ms, color 140ms ease;
-  }
-  .gate-gh-link.visible{opacity:0.85;pointer-events:auto}
-  .gate-gh-link:hover{color:#fff3b0;text-decoration:underline}
-
-  @media(prefers-reduced-motion:reduce){
-    .mc-scroll-stage.is-open .scroll-star{animation:none;opacity:0.75;transform:none}
-  }
-
-  /* === SUBTLE TERRARIA / MINECRAFT BLOCKY BEVELS + VIBE-CODER ADVISOR === */
-  .ts-win,.panel,.kpi-card,.n8n-canvas{
-    border-radius:0 !important;
-    border:2px solid #000000 !important;
-    box-shadow:inset 2px 2px 0 rgba(255,255,255,0.06), inset -2px -2px 0 rgba(0,0,0,0.55), 0 4px 0 rgba(0,0,0,0.45);
-  }
-  .pink-cta,.btn,.sample-item.active,.n8n-node{
-    border-radius:0 !important;
-    box-shadow:inset 2px 2px 0 rgba(255,255,255,0.12), inset -2px -2px 0 rgba(0,0,0,0.45);
-  }
-  .pink-cta:active,.btn:active{transform:translateY(1px)}
-
-  /* Clean Sweeper + Realistic "What Should I Do?" Advisor */
-  .advisor-bar{
-    background:#131318;border:2px solid #000000;
-    box-shadow:inset 2px 2px 0 rgba(255,255,255,0.05), inset -2px -2px 0 rgba(0,0,0,0.5);
-    padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
-  }
-  .advisor-copy{flex:1;min-width:220px}
-  .advisor-kicker{
-    font-family:var(--font-mono);font-size:10.5px;letter-spacing:0.1em;text-transform:uppercase;
-    color:#a0a0ab;margin-bottom:3px;
-  }
-  .advisor-text{font-size:13px;color:#f4f4f6;line-height:1.45;margin:0}
-  .sweep-progress-track{
-    width:100%;height:4px;background:#09090b;border:1px solid #23232a;margin-top:8px;overflow:hidden;
-  }
-  .sweep-progress-fill{
-    height:100%;width:0%;background:#7dd3a8;transition:width 520ms var(--ease-veyven),background-color 220ms ease;
-  }
-
-  /* "Can't decide? 😭" welcoming sarcastic vibe-coder corner */
-  .cant-decide{
-    background:#121216;border:2px solid #000000;
-    box-shadow:inset 2px 2px 0 rgba(255,255,255,0.06), inset -2px -2px 0 rgba(0,0,0,0.55);
-  }
-  .cant-decide-head{
-    background:#0d0d10;border-bottom:1px solid #23232a;padding:8px 12px;
-    display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
-    font-family:var(--font-mono);font-size:11.5px;color:#ececf0;
-  }
-  .cant-decide-body{padding:12px 14px;display:grid;gap:10px}
-  .cant-decide-quip{margin:0;font-size:12.5px;color:#b4b4c0;line-height:1.5}
-  .decide-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-  .decide-btn{
-    appearance:none;cursor:pointer;text-align:left;padding:10px 11px;
-    background:#191920;border:2px solid #000000;border-radius:0;
-    box-shadow:inset 2px 2px 0 rgba(255,255,255,0.07), inset -2px -2px 0 rgba(0,0,0,0.45);
-    color:#ececf0;transition:background-color 120ms ease,transform 60ms ease;
-    display:flex;flex-direction:column;gap:3px;
-  }
-  .decide-btn:hover{background:#22222c}
-  .decide-btn:active{transform:translateY(1px)}
-  .decide-btn strong{font-family:var(--font-mono);font-size:11.5px;color:#ffffff}
-  .decide-btn span{font-size:11.5px;color:#9a9aa5;line-height:1.35}
-  .tldr-box{
-    background:#0c0c0f;border:1px solid #2a2a33;padding:10px 12px;
-    font-family:var(--font-mono);font-size:11.5px;color:#d4d4dc;line-height:1.55;
-  }
-  @media(max-width:860px){.decide-grid{grid-template-columns:1fr}}
-
-  /* === COHESIVE MINECRAFT + TERRARIA WORKBENCH STYLING (MATCHES SCROLL GATE) === */
-  body{
-    background-color:#111216;
-    background-image:
-      linear-gradient(rgba(255,255,255,0.025) 2px, transparent 2px),
-      linear-gradient(90deg, rgba(255,255,255,0.025) 2px, transparent 2px);
-    background-size:32px 32px;
-  }
-
-  /* Terraria / Minecraft deepslate top bar */
-  .topbar-wrap{
-    background:#171922;
-    border-bottom:2px solid #000000;
-    box-shadow:inset 0 -2px 0 #2e3242, 0 4px 0 rgba(0,0,0,0.55);
-  }
-  .brand-name{
-    font-family:"Cascadia Mono","JetBrains Mono",ui-monospace,Consolas,monospace;
-    font-size:15px;font-weight:700;color:#f3e7bc;
-    text-shadow:2px 2px 0 #000000;letter-spacing:0.04em;
-  }
-  .brand-nodes i{border-radius:0 !important;border-color:#f3e7bc}
-  .brand-nodes i:nth-child(2){background:#dc2626;border-color:#dc2626}
-
-  /* Classic Minecraft stone nav tabs & buttons across the entire workbench */
-  .tab-btn{
-    border-radius:0 !important;
-    background:linear-gradient(180deg, #323544 0%, #262936 100%);
-    border:2px solid #000000 !important;
-    box-shadow:inset 2px 2px 0 #4a4f66, inset -2px -2px 0 #171921;
-    color:#d4d8e8;text-shadow:1px 1px 0 #000000;
-    padding:5px 12px;margin:0 2px;
-  }
-  .tab-btn:hover{
-    background:linear-gradient(180deg, #4b5680 0%, #3a4366 100%);
-    box-shadow:inset 2px 2px 0 #707eb0, inset -2px -2px 0 #242a40;
-    color:#ffffa0;
-  }
-  .tab-btn[aria-selected="true"]{
-    background:linear-gradient(180deg, #868686 0%, #737373 100%) !important;
-    box-shadow:inset 2px 2px 0 #b4b4b4, inset -2px -3px 0 #4c4c4c !important;
-    color:#ffffa0 !important;border-bottom:2px solid #000000 !important;
-  }
-
-  .pink-cta,.btn:not(.secondary){
-    background:linear-gradient(180deg, #868686 0%, #737373 100%) !important;
-    border:2px solid #000000 !important;border-radius:0 !important;
-    box-shadow:inset 2px 2px 0 #b4b4b4, inset -2px -3px 0 #4c4c4c !important;
-    color:#ffffff !important;text-shadow:2px 2px 0 #383838 !important;
-    font-family:"Cascadia Mono","JetBrains Mono",ui-monospace,Consolas,monospace;
-    font-weight:700;
-  }
-  .pink-cta:hover,.btn:not(.secondary):hover{
-    background:linear-gradient(180deg, #7e8cc4 0%, #6673a8 100%) !important;
-    box-shadow:inset 2px 2px 0 #a8b6eb, inset -2px -3px 0 #47517a !important;
-    color:#ffffa0 !important;
-  }
-  .btn.secondary,.mode-seg button,.seg button{
-    background:linear-gradient(180deg, #2d3040 0%, #222532 100%) !important;
-    border:2px solid #000000 !important;border-radius:0 !important;
-    box-shadow:inset 2px 2px 0 #444961, inset -2px -2px 0 #151720 !important;
-    color:#d4d8e8 !important;text-shadow:1px 1px 0 #000000;
-  }
-  .btn.secondary:hover,.mode-seg button:hover,.seg button:hover{
-    background:linear-gradient(180deg, #3e4563 0%, #2f354d 100%) !important;
-    color:#ffffa0 !important;
-  }
-  .mode-seg button.active,.seg button.active{
-    background:linear-gradient(180deg, #868686 0%, #737373 100%) !important;
-    box-shadow:inset 2px 2px 0 #b4b4b4, inset -2px -2px 0 #4c4c4c !important;
-    color:#ffffa0 !important;
-  }
-  .mode-seg,.seg{background:#0b0c10 !important;border:2px solid #000000 !important;padding:2px;gap:2px}
-
-  /* Terraria-style inventory panels & recessed dark slots */
-  .ts-win,.panel,.kpi-card,.advisor-bar,.cant-decide{
-    background:#1b1d27 !important;
-    border:2px solid #000000 !important;border-radius:0 !important;
-    box-shadow:
-      inset 2px 2px 0 #363a4f,
-      inset -2px -2px 0 #0f1016,
-      0 4px 0 rgba(0,0,0,0.55) !important;
-  }
-  .ts-titlebar,.cant-decide-head{
-    background:#13151d !important;
-    border-bottom:2px solid #000000 !important;
-    box-shadow:inset 0 1px 0 #2e3245;
-    color:#f3e7bc !important;text-shadow:1px 1px 0 #000000;
-  }
-  .n8n-canvas{
-    background-color:#13151d !important;
-    background-image:radial-gradient(#2d3142 1.3px, transparent 1.3px) !important;
-    background-size:16px 16px !important;
-    border:2px solid #000000 !important;
-    box-shadow:inset 2px 2px 0 #0a0b10, inset -2px -2px 0 #2b2f40 !important;
-  }
-
-  /* Minecraft / Terraria inventory slot look for samples, telemetry rows, DAG nodes, confidence cells */
-  .sample-item{
-    background:#14161f !important;border:2px solid #000000 !important;border-radius:0 !important;
-    box-shadow:inset 1px 1px 0 #292d3d, inset -1px -1px 0 #0b0c11;
-    color:#c8cde0;margin-bottom:3px;
-  }
-  .sample-item:hover{background:#232738 !important;color:#ffffa0 !important}
-  .sample-item.active{
-    background:#2d3452 !important;color:#ffffa0 !important;
-    border-color:#000000 !important;
-    box-shadow:inset 2px 2px 0 #6675b0, inset -2px -2px 0 #191e30 !important;
-  }
-
-  .sweep-row,.decide-btn,.mcell,.crit-cell,.t-card{
-    background:#14161f !important;border:2px solid #000000 !important;border-radius:0 !important;
-    box-shadow:inset 1px 1px 0 #2c3042, inset -1px -1px 0 #0b0c11 !important;
-  }
-  .sweep-row.is-flag{
-    background:#2a1414 !important;border-color:#000000 !important;
-    box-shadow:inset 2px 2px 0 #b91c1c, inset -2px -2px 0 #450a0a !important;
-  }
-  .decide-btn:hover{
-    background:#232738 !important;
-    box-shadow:inset 2px 2px 0 #5b6796, inset -2px -2px 0 #141724 !important;
-  }
-  .decide-btn strong{color:#f3e7bc !important;text-shadow:1px 1px 0 #000}
-
-  .n8n-node{
-    background:#232635 !important;border:2px solid #000000 !important;border-radius:0 !important;
-    box-shadow:inset 2px 2px 0 #424863, inset -2px -2px 0 #12141c !important;
-  }
-  .n8n-node.passed{
-    box-shadow:inset 2px 2px 0 #34d399, inset -2px -2px 0 #113d2c !important;
-  }
-  .n8n-node.flagged{
-    background:#301515 !important;
-    box-shadow:inset 2px 2px 0 #ef4444, inset -2px -2px 0 #450a0a !important;
-  }
-  .sticky-note{
-    background:#f3e7bc !important;border:2px solid #000000 !important;border-radius:0 !important;
-    box-shadow:inset 2px 2px 0 #fbf3d3, inset -2px -2px 0 #cbb57b, 0 4px 0 rgba(0,0,0,0.5) !important;
-  }
-  .sticky-head{
-    background:#dfc988 !important;color:#17130f !important;border-bottom:2px dashed #241d15 !important;
-    font-weight:700;
-  }
-  .sticky-body{color:#17130f !important;font-weight:600}
-
-  /* Recessed Minecraft input boxes & parchment upload slot */
-  input[type=text],input[type=url],input[type=password],textarea,select{
-    background:#0f1016 !important;border:2px solid #000000 !important;border-radius:0 !important;
-    box-shadow:inset 2px 2px 0 #08090c, inset -1px -1px 0 #2e3245 !important;
-    color:#f3e7bc !important;
-  }
-  #uploadModeBox{
-    background:#181a24 !important;border:2px dashed #e5b94c !important;border-radius:0 !important;
-    box-shadow:inset 2px 2px 0 #0e1017, inset -2px -2px 0 #2c3042 !important;
-  }
-  .score-num,.kpi-value{color:#f3e7bc !important;text-shadow:2px 2px 0 #000000}
-
-  /* Mini Small-LLM Chat inside Can't Decide card */
-  .mini-chat{
-    border-top:2px solid #000000;padding-top:10px;margin-top:4px;
-    display:flex;flex-direction:column;gap:8px;
-  }
-  .mini-chat-log{
-    max-height:170px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;
-    background:#0d0e14;border:2px solid #000000;padding:8px;
-    box-shadow:inset 1px 1px 0 #07080b, inset -1px -1px 0 #262a3a;
-    font-size:12px;line-height:1.45;
-  }
-  .chat-msg{padding:6px 8px;border:1px solid #262a3a;background:#161822;color:#e6e8f0}
-  .chat-msg.user{background:#23283d;color:#ffffa0;border-color:#444d73;align-self:flex-end;max-width:92%}
-  .chat-msg.bot{align-self:flex-start;max-width:98%}
-  .chat-meta{display:block;font-family:var(--font-mono);font-size:10px;color:#8e94ad;margin-top:4px}
-  .chat-prompts{display:flex;gap:5px;flex-wrap:wrap}
-  .chat-chip{
-    appearance:none;cursor:pointer;background:#14161f;border:1px solid #32364a;
-    color:#c8cde0;font-family:var(--font-mono);font-size:10.5px;padding:3px 7px;
-  }
-  .chat-chip:hover{color:#ffffa0;border-color:#6675b0}
-  .mini-chat-row{display:flex;gap:6px}
-  .mini-chat-row input{flex:1;min-width:0;height:32px;font-size:12px;padding:0 8px}
-  .mini-chat-row button{height:32px;padding:0 10px;font-size:11.5px}
-
-  /* === PROFESSIONAL TECHNICAL MODE (body.theme-pro — NUS/NTU reviewer-ready) === */
-  body.theme-pro{
-    background-color:#09090b !important;
-    background-image:
-      linear-gradient(rgba(255,255,255,0.022) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255,255,255,0.022) 1px, transparent 1px) !important;
-    background-size:44px 44px !important;
-    font-family:"Inter","Segoe UI Variable Text",system-ui,-apple-system,sans-serif !important;
-    color:#ececf0 !important;
-  }
-  body.theme-pro #motionCanvas{opacity:0.35}
-  body.theme-pro .topbar-wrap{
-    background:#09090b !important;
-    border-bottom:1px solid #23232a !important;
-    box-shadow:none !important;
-  }
-  body.theme-pro .brand-name{
-    font-family:"JetBrains Mono","Cascadia Mono",ui-monospace,Consolas,monospace !important;
-    font-size:13px !important;letter-spacing:0.12em !important;text-transform:uppercase;
-    color:#ececf0 !important;text-shadow:none !important;
-  }
-  body.theme-pro .brand-nodes i{border-color:#9a9aa5 !important}
-  body.theme-pro .brand-nodes i:nth-child(2){background:#ff3d00 !important;border-color:#ff3d00 !important}
-
-  body.theme-pro .tab-btn{
-    background:transparent !important;border:0 !important;box-shadow:none !important;
-    border-bottom:2px solid transparent !important;color:#9a9aa5 !important;
-    text-shadow:none !important;border-radius:0 !important;padding:8px 10px !important;
-  }
-  body.theme-pro .tab-btn:hover{color:#ffffff !important;background:transparent !important;box-shadow:none !important}
-  body.theme-pro .tab-btn[aria-selected="true"]{
-    background:transparent !important;color:#ffffff !important;
-    border-bottom:2px solid #ececf0 !important;box-shadow:none !important;
-  }
-
-  body.theme-pro .ts-win,
-  body.theme-pro .panel,
-  body.theme-pro .kpi-card,
-  body.theme-pro .advisor-bar,
-  body.theme-pro .cant-decide{
-    background:#101014 !important;
-    border:1px solid #23232a !important;
-    border-radius:4px !important;
-    box-shadow:none !important;
-  }
-  body.theme-pro .ts-titlebar,
-  body.theme-pro .cant-decide-head{
-    background:#141419 !important;
-    border-bottom:1px solid #23232a !important;
-    box-shadow:none !important;
-    color:#a1a1aa !important;text-shadow:none !important;
-  }
-  body.theme-pro .n8n-canvas{
-    background-color:#0c0c0f !important;
-    background-image:radial-gradient(#23232a 1px, transparent 1px) !important;
-    border:1px solid #23232a !important;border-radius:4px !important;box-shadow:none !important;
-  }
-  body.theme-pro .pink-cta,
-  body.theme-pro .btn:not(.secondary){
-    background:#ececf0 !important;color:#09090b !important;
-    border:1px solid #ececf0 !important;border-radius:3px !important;
-    box-shadow:none !important;text-shadow:none !important;
-  }
-  body.theme-pro .pink-cta:hover,
-  body.theme-pro .btn:not(.secondary):hover{
-    background:#ffffff !important;color:#09090b !important;box-shadow:none !important;
-  }
-  body.theme-pro .btn.secondary,
-  body.theme-pro .mode-seg button,
-  body.theme-pro .seg button,
-  body.theme-pro .theme-toggle-btn{
-    background:#15151a !important;color:#c4c4cc !important;
-    border:1px solid #2a2a33 !important;border-radius:3px !important;
-    box-shadow:none !important;text-shadow:none !important;
-  }
-  body.theme-pro .btn.secondary:hover,
-  body.theme-pro .mode-seg button:hover,
-  body.theme-pro .seg button:hover,
-  body.theme-pro .theme-toggle-btn:hover{
-    background:#1c1c23 !important;color:#ffffff !important;border-color:#3f3f4a !important;
-  }
-  body.theme-pro .mode-seg button.active,
-  body.theme-pro .seg button.active{
-    background:#23232c !important;color:#ffffff !important;
-    border-color:#3f3f4a !important;box-shadow:none !important;
-  }
-  body.theme-pro .mode-seg,
-  body.theme-pro .seg{
-    background:#09090b !important;border:1px solid #23232a !important;border-radius:4px !important;
-  }
-  body.theme-pro .sample-item,
-  body.theme-pro .sweep-row,
-  body.theme-pro .decide-btn,
-  body.theme-pro .mcell,
-  body.theme-pro .crit-cell,
-  body.theme-pro .t-card{
-    background:#131318 !important;border:1px solid #23232a !important;
-    border-radius:3px !important;box-shadow:none !important;
-  }
-  body.theme-pro .sample-item:hover,
-  body.theme-pro .decide-btn:hover{
-    background:#1a1a22 !important;color:#ffffff !important;border-color:#3f3f4a !important;
-  }
-  body.theme-pro .sample-item.active{
-    background:#1b1b24 !important;color:#ffffff !important;
-    border-color:#3f3f4a !important;border-left:2px solid #ececf0 !important;
-  }
-  body.theme-pro .sweep-row.is-flag{
-    background:rgba(255,61,0,0.08) !important;border-color:rgba(255,61,0,0.4) !important;
-  }
-  body.theme-pro .decide-btn strong{color:#ececf0 !important;text-shadow:none !important}
-  body.theme-pro .n8n-node{
-    background:#141419 !important;border:1px solid #34343e !important;
-    border-radius:4px !important;box-shadow:none !important;
-  }
-  body.theme-pro .n8n-node.passed{border-color:#34d399 !important}
-  body.theme-pro .n8n-node.flagged{background:rgba(255,61,0,0.09) !important;border-color:#ff3d00 !important}
-  body.theme-pro .sticky-note{
-    background:#141419 !important;border:1px solid #2a2a33 !important;
-    border-radius:4px !important;box-shadow:none !important;
-  }
-  body.theme-pro .sticky-head{
-    background:#1a1a22 !important;color:#a1a1aa !important;border-bottom:1px solid #2a2a33 !important;
-  }
-  body.theme-pro .sticky-body{color:#d4d4dc !important;font-weight:400 !important}
-  body.theme-pro input[type=text],
-  body.theme-pro input[type=url],
-  body.theme-pro input[type=password],
-  body.theme-pro textarea,
-  body.theme-pro select{
-    background:#0c0c0f !important;border:1px solid #2a2a33 !important;
-    border-radius:3px !important;box-shadow:none !important;color:#ececf0 !important;
-  }
-  body.theme-pro #uploadModeBox{
-    background:#101014 !important;border:1px dashed #34343e !important;
-    border-radius:4px !important;box-shadow:none !important;
-  }
-  body.theme-pro .score-num,
-  body.theme-pro .kpi-value{color:#f4f4f6 !important;text-shadow:none !important}
-  body.theme-pro #reopenScrollBtn{display:none}
-  body.theme-pro .chat-msg.user{background:#1f212b;color:#ffffff;border-color:#34343e}
-
-  .gate-pro-btn{
-    position:fixed;top:18px;right:22px;z-index:170;
-    appearance:none;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.14);
-    border-radius:3px;padding:6px 12px;cursor:pointer;
-    font-family:var(--font-mono);font-size:11px;letter-spacing:0.06em;
-    color:#c8beaa;transition:color 140ms ease,border-color 140ms ease,background-color 140ms ease;
-  }
-  .gate-pro-btn:hover{color:#ffffff;border-color:rgba(255,255,255,0.34);background:rgba(255,255,255,0.08)}
+/*__THEME__*/
 </style>
 </head>
 <body>
@@ -1843,14 +650,10 @@ INDEX_HTML = r"""<!doctype html>
   </div>
   <a class="gate-gh-link" id="gateGhLink" href="https://github.com/codezxsWIN/skill_trust" target="_blank" rel="noopener">github.com/codezxsWIN/skill_trust ↗</a>
 </div>
-<canvas id="motionCanvas" aria-hidden="true"></canvas>
-<div class="hud-corner hud-bl">// SKILLGUARD STATIC · 0 EXEC</div>
-<div class="hud-corner hud-br" id="hudCoords">X:0000 Y:0000</div>
-
 <div class="topbar-wrap">
   <header class="topbar-pill">
     <div class="brand-row">
-      <span class="brand-nodes" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="px" data-icon="shield"></span>
       <h1 class="brand-name">SkillGuard</h1>
       <span class="brand-ver" id="verBadge">v3.1.0</span>
     </div>
@@ -1871,11 +674,9 @@ INDEX_HTML = r"""<!doctype html>
       </details>
     </nav>
     <div class="top-right">
-      <button type="button" class="theme-toggle-btn" id="reopenScrollBtn" title="Open the Minecraft parchment scroll">📜 SCROLL</button>
       <a class="gh-link" href="https://github.com/codezxsWIN/skill_trust" target="_blank" rel="noopener">GitHub ↗</a>
-      <span class="status-pill">STATIC · 0 EXEC</span>
-      <button type="button" class="theme-toggle-btn" id="themeToggleBtn" title="Switch between Medieval Craft and Obsidian themes">⚔ MEDIEVAL</button>
-      <button type="button" class="pink-cta" id="topRunScanBtn">Run Scan</button>
+      <button type="button" class="hdr-btn" id="reopenScrollBtn" title="Open the parchment scroll" aria-label="Open the parchment scroll"><span class="px" data-icon="scroll"></span><span class="btn-label">Scroll</span></button>
+      <button type="button" class="hdr-btn" id="themeToggleBtn" title="Switch to clean Professional Technical UI">Pro UI</button>
     </div>
     <span class="hidden" id="corpusBadge"></span>
   </header>
@@ -1883,193 +684,122 @@ INDEX_HTML = r"""<!doctype html>
 
 <div class="app-shell">
 <main id="main-workspace">
-  <!-- 1. SCANNER WORKBENCH (n8n Canvas + typesafe.ai Retro Windows) -->
-  <section id="panel-scanner" role="tabpanel" aria-labelledby="tabbtn-scanner">
-    <div class="wb-grid">
-      <!-- Left Rail: typesafe.ai Confidence Window + Sample Capsules -->
-      <aside class="stack">
-        <div class="ts-win">
-          <div class="ts-titlebar">
-            <span>SKILLGUARD // CONFIDENCE</span>
-            <span id="passRatio">06 / 06 PASS</span>
-          </div>
-          <div class="ts-body">
-            <div class="row between">
-              <span class="score-num" id="scoreNum">0</span>
-              <span class="verdict-badge safe" id="verdictPill">SAFE</span>
-            </div>
-            <div class="row between" style="margin-top:6px">
-              <span class="verdict-meta" id="trustPill">Grade A+</span>
-              <span class="verdict-meta" id="findingSummary">0 findings</span>
-            </div>
-            <div class="conf-grid" id="confMatrixCells" aria-label="6-module pass grid"></div>
-            <div style="height:2px;background:var(--line);margin-top:10px"><div id="ringFill" style="height:100%;width:0%;background:var(--pink);transition:width 240ms ease"></div></div>
-          </div>
+  <!-- 1. SCANNER -->
+  <section id="panel-scanner" role="tabpanel" aria-labelledby="tabbtn-scanner" class="stack">
+    <div class="card console">
+      <div class="console-head">
+        <div class="mode-seg" role="group" aria-label="Scan input mode">
+          <button type="button" class="active" id="modeUploadBtn">Upload</button>
+          <button type="button" id="modeUrlBtn">GitHub URL</button>
+          <button type="button" id="modeTextBtn">Paste</button>
+          <button type="button" id="modeFolderBtn">Folder</button>
         </div>
+        <div class="samples" id="quickPicks"></div>
+      </div>
 
-        <!-- Dynamic "Can't decide? 😭" advertised right under the score -->
-        <div class="cant-decide" id="cantDecideCard">
-          <div class="cant-decide-head">
-            <span>CAN'T DECIDE? 😭</span>
-            <span class="muted" id="decideBadge">VIBE CHECK</span>
-          </div>
-          <div class="cant-decide-body">
-            <p class="cant-decide-quip" id="cantDecideQuip">Loading vibe check...</p>
-            <div style="display:flex;flex-direction:column;gap:6px">
-              <button type="button" class="decide-btn" id="decideBtn1">
-                <strong id="decideBtn1Title">😭 Just tell me what to do</strong>
-                <span id="decideBtn1Sub">Plain-English TL;DR for this scroll.</span>
-              </button>
-              <button type="button" class="decide-btn" id="decideBtn2">
-                <strong id="decideBtn2Title">🧹 Compare with a clean pack</strong>
-                <span id="decideBtn2Sub">Sweep examples/safe-skill.</span>
-              </button>
-              <button type="button" class="decide-btn" id="decideBtn3">
-                <strong id="decideBtn3Title">🤖 Second opinion (LLM)</strong>
-                <span id="decideBtn3Sub">Check for false alarms.</span>
-              </button>
-            </div>
-            <div class="tldr-box hidden" id="decideTldrBox"></div>
-            <div class="mini-chat">
-              <div class="chat-prompts">
-                <button type="button" class="chat-chip" data-ask="Is this safe to install?">Is it safe?</button>
-                <button type="button" class="chat-chip" data-ask="What is the worst line and how do I fix it?">Worst line?</button>
-                <button type="button" class="chat-chip" id="groqKeyToggleBtn" title="Connect Groq API key (llama-3.1-8b-instant)">⚡ Groq key</button>
-              </div>
-              <div class="mini-chat-row hidden" id="groqKeyBox">
-                <label for="groqKeyInput" class="sr-only">Groq API Key (session only)</label>
-                <input type="password" id="groqKeyInput" placeholder="gsk_... (kept in browser session only)" autocomplete="off">
-                <button type="button" class="btn secondary sm" id="groqKeySaveBtn">Save</button>
-              </div>
-              <div class="mini-chat-log hidden" id="miniChatLog" aria-live="polite"></div>
-              <div class="mini-chat-row">
-                <label for="miniChatInput" class="sr-only">Ask SkillGuard AI about this scroll</label>
-                <input type="text" id="miniChatInput" placeholder="Ask about this scroll..." autocomplete="off">
-                <button type="button" class="pink-cta" id="miniChatSendBtn">Ask</button>
-              </div>
-              <label style="display:flex;align-items:flex-start;gap:6px;font-size:10.5px;color:#8e94ad;cursor:pointer;line-height:1.35">
-                <input type="checkbox" id="allowExtAi" style="width:auto;min-height:0;margin-top:2px">
-                <span>Allow external AI API (Groq/OpenAI). Optional explainer sends scan summary to a third-party API; off by default and never affects the score.</span>
-              </label>
-            </div>
-          </div>
+      <div id="uploadModeBox" class="dropzone">
+        <span class="px" data-icon="chest"></span>
+        <div class="dropzone-copy">
+          <div class="dropzone-title" id="uploadHeading">Drop a skill scroll here</div>
+          <div class="muted" id="uploadStatus">Accepts <code>SKILL.md</code>, <code>.skill</code>, <code>.zip</code>, scripts or a whole folder. Read-only, nothing is executed.</div>
         </div>
-
-        <div class="ts-win">
-          <div class="ts-titlebar">
-            <span>PACKS // SAMPLES</span>
-            <span>SELECT</span>
-          </div>
-          <div class="ts-body" id="quickPicks"></div>
+        <div class="dropzone-actions">
+          <label class="btn">
+            Choose files
+            <input type="file" class="sr-only" id="uploadFileInput" multiple accept=".skill,.zip,.md,.py,.sh,.js,.ts,.json,.yaml,.yml,.txt">
+          </label>
+          <label class="btn secondary">
+            Choose folder
+            <input type="file" class="sr-only" id="uploadDirInput" webkitdirectory directory multiple>
+          </label>
         </div>
+      </div>
 
-        <div class="ts-win">
-          <div class="ts-titlebar">
-            <span>RECENT SCANS</span>
-            <span id="recentCount">0</span>
-          </div>
-          <div class="ts-body" id="recentScans"><div class="muted" style="font-size:11.5px">Your scans appear here.</div></div>
+      <div class="cmd-strip hidden" id="urlModeBox">
+        <label for="urlInput" class="sr-only">GitHub repository or SKILL.md URL</label>
+        <input type="url" class="wb-input" id="urlInput" placeholder="https://github.com/owner/repo or .../blob/main/SKILL.md" autocomplete="off">
+        <button type="button" class="pink-cta" id="scanUrlBtn">Scan URL</button>
+      </div>
+
+      <div class="hidden" id="textModeBox">
+        <div class="row">
+          <label for="pasteFilename" class="sr-only">Virtual filename</label>
+          <input type="text" id="pasteFilename" value="SKILL.md" style="max-width:220px">
+          <button type="button" class="pink-cta" id="scanTextBtn">Scan text</button>
         </div>
-      </aside>
+        <label for="pasteInput" class="sr-only">Untrusted SKILL.md or script text</label>
+        <textarea id="pasteInput" placeholder="Paste SKILL.md or helper code to scan..."></textarea>
+      </div>
 
-      <!-- Right Main: Command Bar + n8n Workflow Canvas + typesafe.ai Findings Window -->
+      <div class="cmd-strip hidden" id="folderModeBox">
+        <label for="folderInput" class="sr-only">Skill folder path</label>
+        <input type="text" class="wb-input" id="folderInput" value="examples/risky-skill" placeholder="examples/risky-skill" autocomplete="off">
+        <button type="button" class="pink-cta" id="scanFolderBtn">Scan folder</button>
+      </div>
+
+      <div id="scanError" class="notice error hidden" role="alert"></div>
+    </div>
+
+    <div class="scan-grid">
       <div class="stack" id="verdictHero">
-        <!-- Always-visible mode switcher + Export actions -->
-        <div class="row between" style="margin-bottom:8px">
-          <div class="mode-seg" role="group" aria-label="Scan input mode">
-            <button type="button" class="active" id="modeUploadBtn">Upload</button>
-            <button type="button" id="modeUrlBtn">GitHub URL</button>
-            <button type="button" id="modeTextBtn">Paste</button>
-            <button type="button" id="modeFolderBtn">Folder</button>
+        <div class="card verdict-card" id="verdictCard" data-tone="safe">
+          <div class="verdict-art" id="verdictArt" aria-hidden="true"></div>
+          <div class="verdict-main">
+            <div class="advisor-kicker" id="advisorKicker">Waiting for a scan</div>
+            <div><span class="verdict-badge safe" id="verdictPill">...</span></div>
+            <p class="advisor-text" id="advisorText">Drop a scroll or pick a sample to see if it's safe to run.</p>
+            <div class="verdict-meta" id="resultMeta"></div>
           </div>
-          <details class="actions-menu">
-            <summary>Export ▾</summary>
-            <div class="actions-popover">
-              <button type="button" class="btn" id="sendToLlmBtn">LLM review</button>
-              <button type="button" class="btn" id="exportJsonBtn">Export JSON</button>
-              <button type="button" class="btn" id="exportSarifBtn">Export SARIF</button>
-              <button type="button" class="btn" id="exportHtmlBtn">Export HTML</button>
-            </div>
-          </details>
-        </div>
-
-        <!-- Mode 1: Upload (.skill, .zip, SKILL.md, folder) — default active -->
-        <div id="uploadModeBox" style="background:#111114;border:1px dashed var(--line-strong);border-radius:2px;padding:14px 16px">
-          <div class="row between">
+          <div class="verdict-stats">
             <div>
-              <div id="uploadHeading" style="font-family:var(--font-mono);font-size:12px;color:var(--gold, var(--text))">⚔ DROP OR UPLOAD SKILL SCROLL (.SKILL / SKILL.MD)</div>
-              <div class="muted" style="font-size:12px;margin-top:2px">Accepts <code>SKILL.md</code>, <code>.skill</code>, <code>.zip</code>, scripts, or a full folder. Static &amp; read-only.</div>
+              <span class="stat-label">Trust</span>
+              <div class="hearts" id="trustHearts" role="img" aria-label="Trust not yet scored"></div>
+              <div class="trust-num" id="trustNum"></div>
             </div>
-            <div class="row">
-              <label class="btn sm" style="cursor:pointer;color:#09090b;background:#ececf0;border-color:#ececf0">
-                Choose files (.skill / SKILL.md)
-                <input type="file" id="uploadFileInput" multiple accept=".skill,.zip,.md,.py,.sh,.js,.ts,.json,.yaml,.yml,.txt" style="display:none">
-              </label>
-              <label class="btn secondary sm" style="cursor:pointer">
-                Choose folder
-                <input type="file" id="uploadDirInput" webkitdirectory directory multiple style="display:none">
-              </label>
+            <div>
+              <span class="stat-label">Grade</span>
+              <div class="grade-line"><span id="trustPill">-</span><span class="muted" id="findingSummary">0 findings</span></div>
+            </div>
+            <div>
+              <div class="risk-head">
+                <span class="stat-label">Risk</span>
+                <span><span class="score-num" id="scoreNum">0</span> <span class="muted">/ 100</span></span>
+              </div>
+              <div class="risk-track"><div id="ringFill"></div></div>
             </div>
           </div>
-          <div id="uploadStatus" class="muted" style="font-family:var(--font-mono);font-size:11.5px;margin-top:8px">Drag and drop any <code>.skill</code>, <code>.zip</code>, or <code>SKILL.md</code> anywhere on this page.</div>
-        </div>
-
-        <!-- Mode 2: GitHub URL -->
-        <div class="cmd-strip hidden" id="urlModeBox" style="margin-bottom:0">
-          <label for="urlInput" class="sr-only">GitHub repository or SKILL.md URL</label>
-          <input type="url" class="wb-input" id="urlInput" placeholder="https://github.com/owner/repo or https://github.com/.../blob/main/SKILL.md" autocomplete="off">
-          <button type="button" class="pink-cta" id="scanUrlBtn">Scan URL</button>
-        </div>
-
-        <!-- Mode 3: Paste raw text -->
-        <div class="hidden" id="textModeBox" style="background:#111114;border:1px solid var(--line);border-radius:2px;padding:12px">
-          <div class="row" style="margin-bottom:8px">
-            <label for="pasteFilename" class="sr-only">Virtual filename</label>
-            <input type="text" id="pasteFilename" value="SKILL.md" style="max-width:220px">
-            <button type="button" class="pink-cta" id="scanTextBtn">Scan text</button>
+          <div class="verdict-actions">
+            <details class="actions-menu">
+              <summary class="btn secondary sm">Export ▾</summary>
+              <div class="actions-popover">
+                <button type="button" class="btn" id="sendToLlmBtn">LLM review</button>
+                <button type="button" class="btn" id="exportJsonBtn">Export JSON</button>
+                <button type="button" class="btn" id="exportSarifBtn">Export SARIF</button>
+                <button type="button" class="btn" id="exportHtmlBtn">Export HTML</button>
+              </div>
+            </details>
           </div>
-          <label for="pasteInput" class="sr-only">Untrusted SKILL.md or script text</label>
-          <textarea id="pasteInput" placeholder="Paste SKILL.md or helper code to scan..."></textarea>
         </div>
 
-        <!-- Mode 4: Local Folder path -->
-        <div class="cmd-strip hidden" id="folderModeBox" style="margin-bottom:0">
-          <label for="folderInput" class="sr-only">Skill folder path</label>
-          <input type="text" class="wb-input" id="folderInput" value="examples/risky-skill" placeholder="examples/risky-skill" autocomplete="off">
-          <button type="button" class="pink-cta" id="scanFolderBtn">Scan folder</button>
-        </div>
-
-        <div id="scanError" class="notice error hidden" role="alert"></div>
-
-        <!-- Vibe-Coder Clean Sweeper & Realistic Action Advisor -->
-        <div class="advisor-bar" id="advisorBar">
-          <div class="advisor-copy">
-            <div class="advisor-kicker" id="advisorKicker">CLEAN SWEEPER // WHAT SHOULD I DO?</div>
-            <p class="advisor-text" id="advisorText">Drop a scroll or pick a sample — I'll tell you in plain English if it's safe to run.</p>
-            <div class="sweep-progress-track"><div class="sweep-progress-fill" id="sweepBarFill"></div></div>
+        <div class="card">
+          <div class="card-head">
+            <h2>Safety checks</h2>
+            <span class="card-meta" id="passRatio"></span>
           </div>
-          <button type="button" class="btn secondary sm" id="cleanSweepBtn" title="Re-run a fresh sweep on the current skill">Sweep again</button>
+          <div class="card-body">
+            <div class="hotbar" id="sweepMatrix" role="group" aria-label="6 scanner modules"></div>
+            <p class="why-note" id="whyNote"></p>
+          </div>
         </div>
 
-                <!-- n8n Interactive Dotted Workflow Canvas -->
-        <div class="n8n-canvas">
-          <div class="n8n-head">
-            <span class="verdict-meta" id="resultMeta">examples/risky-skill</span>
-            <span class="verdict-meta">CLICK ANY NODE TO INSPECT</span>
+        <div class="card">
+          <div class="card-head">
+            <h2>Findings</h2>
+            <span class="card-meta" id="findingsCountBar">0 findings</span>
           </div>
-          <div class="sweep-matrix" id="sweepMatrix" aria-label="6-module telemetry sweep"></div>
-          <div class="dag-stage" id="n8nDag"></div>
-        </div>
-
-        <!-- typesafe.ai Retro Window: Findings Table -->
-        <div class="ts-win">
-          <div class="ts-titlebar">
-            <span>FINDINGS // STATIC EVIDENCE</span>
-            <span id="findingsCountBar">0 ROWS</span>
-          </div>
-          <div class="ts-body">
+          <div class="card-body">
             <div class="table-wrap">
-              <table>
+              <table class="findings-table">
                 <thead>
                   <tr>
                     <th scope="col">File:Line</th>
@@ -2083,16 +813,71 @@ INDEX_HTML = r"""<!doctype html>
                 </tbody>
               </table>
             </div>
-            <details style="margin-top:10px">
-              <summary style="cursor:pointer;font-family:var(--font-mono);font-size:11px;color:var(--muted)">TRUST BREAKDOWN ▾</summary>
+            <details class="breakdown">
+              <summary>Trust breakdown</summary>
               <div class="criteria-grid" id="trustCriteriaGrid"></div>
               <div class="checks-row" id="trustChecksRow"></div>
             </details>
           </div>
         </div>
-
-
       </div>
+
+      <aside class="stack">
+        <div class="card guide" id="cantDecideCard">
+          <div class="card-head">
+            <div class="guide-title"><span class="px" data-icon="guide"></span><h2 id="guideTitle">Ask the Guide</h2></div>
+            <span class="card-meta" id="decideBadge"></span>
+          </div>
+          <div class="card-body">
+            <p class="guide-quip" id="cantDecideQuip">Checking the scroll...</p>
+            <div class="decide-list">
+              <button type="button" class="decide-btn" id="decideBtn1">
+                <strong id="decideBtn1Title">Just tell me what to do</strong>
+                <span id="decideBtn1Sub">Plain-English TL;DR for this scroll.</span>
+              </button>
+              <button type="button" class="decide-btn" id="decideBtn2">
+                <strong id="decideBtn2Title">Compare with a clean pack</strong>
+                <span id="decideBtn2Sub">Sweep examples/safe-skill.</span>
+              </button>
+              <button type="button" class="decide-btn" id="decideBtn3">
+                <strong id="decideBtn3Title">Second opinion (LLM)</strong>
+                <span id="decideBtn3Sub">Check for false alarms.</span>
+              </button>
+            </div>
+            <div class="tldr-box hidden" id="decideTldrBox"></div>
+            <div class="mini-chat">
+              <div class="chat-prompts">
+                <button type="button" class="chat-chip" data-ask="Is this safe to install?">Is it safe?</button>
+                <button type="button" class="chat-chip" data-ask="What is the worst line and how do I fix it?">Worst line?</button>
+                <button type="button" class="chat-chip" id="groqKeyToggleBtn" title="Connect Groq API key (llama-3.1-8b-instant)">⚡ Groq key</button>
+              </div>
+              <div class="mini-chat-row hidden" id="groqKeyBox">
+                <label for="groqKeyInput" class="sr-only">Groq API Key (session only)</label>
+                <input type="password" id="groqKeyInput" placeholder="gsk_... (session only)" autocomplete="off">
+                <button type="button" class="btn secondary sm" id="groqKeySaveBtn">Save</button>
+              </div>
+              <div class="mini-chat-log hidden" id="miniChatLog" aria-live="polite"></div>
+              <div class="mini-chat-row">
+                <label for="miniChatInput" class="sr-only">Ask SkillGuard AI about this scroll</label>
+                <input type="text" id="miniChatInput" placeholder="Ask about this scroll..." autocomplete="off">
+                <button type="button" class="pink-cta" id="miniChatSendBtn">Ask</button>
+              </div>
+              <label class="consent">
+                <input type="checkbox" id="allowExtAi">
+                <span>Allow external AI API (Groq/OpenAI). Optional explainer sends scan summary to a third-party API; off by default and never affects the score.</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Recent scans</h3>
+            <span class="card-meta" id="recentCount">0</span>
+          </div>
+          <div class="card-body" id="recentScans"><div class="muted">Your scans appear here.</div></div>
+        </div>
+      </aside>
     </div>
   </section>
 
@@ -2493,6 +1278,7 @@ INDEX_HTML = r"""<!doctype html>
   </section>
 </main>
 </div>
+<footer class="ground">Static check · zero exec · nothing inside a skill is ever run</footer>
 
 <script>
 const CIRCUMFERENCE = 2 * Math.PI * 42; // 263.89
@@ -2614,14 +1400,6 @@ document.getElementById("scanUrlBtn")?.addEventListener("click", scanGitHubUrl);
 document.getElementById("urlInput")?.addEventListener("keydown", e => {
   if(e.key === "Enter"){ e.preventDefault(); scanGitHubUrl(); }
 });
-document.getElementById("topRunScanBtn")?.addEventListener("click", () => {
-  switchTab("scanner");
-  if(state.scanMode === "url") scanGitHubUrl();
-  else if(state.scanMode === "text") document.getElementById("scanTextBtn").click();
-  else if(state.scanMode === "folder") document.getElementById("scanFolderBtn").click();
-  else document.getElementById("uploadFileInput").click();
-});
-
 function recordRecentScan(res, sarif){
   const label = relPathOnly(res.folder);
   state.recentScans = state.recentScans.filter(x => x.label !== label);
@@ -2664,7 +1442,7 @@ async function scanUploadedFiles(fileList){
   if(st) st.textContent = `Scanning ${files.length} uploaded file(s)...`;
   try{
     const payloadFiles = [];
-    for(const f of files.slice(0, 120)){
+    for(const f of files.filter(f => !/(^|\/)\.git\//.test(f.webkitRelativePath || ""))){
       payloadFiles.push({
         name: f.webkitRelativePath || f.name,
         content_b64: await fileToBase64(f)
@@ -2699,91 +1477,107 @@ document.getElementById("uploadDirInput")?.addEventListener("change", e => {
 
 function relPathOnly(p){
   const s = String(p || "").replace(/\\/g, "/");
-  const idx = s.indexOf("/skillguard/");
-  return idx >= 0 ? s.slice(idx + 12) : s;
+  const root = String(state.overview?.workspace || "").replace(/\\/g, "/") + "/";
+  return root.length > 1 && s.startsWith(root) ? s.slice(root.length) : s;
 }
 
-function renderN8nDag(res, catTotals){
-  const stage = document.getElementById("n8nDag");
-  if(!stage) return;
-  const anyFlag = (res.findings || []).length > 0;
-  const mods = [
-    {id:"pi",  key:"prompt-injection",  icon:"PI",  title:"Prompt Inj",   sub:"SG-PI",    x:175, y:24},
-    {id:"cr",  key:"credential-access", icon:"KEY", title:"Credentials",  sub:"SG-CRED",  x:175, y:146},
-    {id:"sh",  key:"unsafe-shell",   icon:"SH",  title:"Shell & AST",  sub:"SG-SHELL", x:325, y:24},
-    {id:"net", key:"network",           icon:"NET", title:"Network",      sub:"SG-NET",   x:325, y:146}
-  ];
-  const subs = [
-    {icon:"OBF", title:"Obfuscation", key:"obfuscation", x:485, y:178},
-    {icon:"PRM", title:"Permissions", key:"permissions", x:575, y:178}
-  ];
+/* Original pixel art: one character per pixel, "." is transparent. */
+const PIXEL_PALETTE = {
+  k:"#080a17", w:"#ffffff", g:"#6ee06e", G:"#2f8f3a", r:"#ff5a4d", R:"#a8261f", y:"#ffd45e", Y:"#b8860b",
+  b:"#5ea8ff", B:"#2b5fb8", c:"#7ee8e2", p:"#c084fc", P:"#6d35c9", n:"#a0643c", N:"#6b3f22", t:"#f3e7bc",
+  s:"#c7ccdd", f:"#f2c09a", d:"#3b2a52"
+};
+const PIXEL_ICONS = {
+  shield: ["kkkkkkkkkkkk","kgggggGGGGGk","kgggggGGGwGk","kgggggGGwwGk","kgwgggGwwGGk","kgwwggwwGGGk","kggwwwwGGGGk",".kggwwGGGGk.",".kgggGGGGGk.","..kggGGGGk..","...kgGGGk...","....kkkk...."],
+  warn: [".....kk.....","....kyyk....","....kyyk....","...kykkyk...","...kykkyk...","..kyykkyyk..","..kyykkyyk..",".kyyyyyyyyk.",".kyyykkyyyk.","kyyyykkyyyyk","kYYYYYYYYYYk","kkkkkkkkkkkk"],
+  skull: ["...kkkkkk...",".kkrrrrrrkk.",".krrrrrrrrk.","krrrrrrrrrrk","krkkrrrrkkrk","krkkkrrkkkrk","krrkkrrkkrrk","krrrrkkrrrrk",".kRRrrrrRRk.","..krkrrkrk..","..kRkRRkRk..","...kkkkkk..."],
+  book: ["............",".kkkkkkkkk..",".kPppppppPk.",".kPpyyyypPk.",".kPppppppPk.",".kPpyyyypPk.",".kPppppppPk.",".kPppppppPk.",".kPPPPPPPPk.",".kwwwwwwwwk.",".kkkkkkkkkk.","............"],
+  key: ["............","..kkkk......",".kyyyyk.....","kyykkyyk....","kyk..kyk....","kyykkyyyk...",".kyyyyyyyk..","..kkkkkyyyk.","......kyyyyk",".......kykyk","........k.k.","............"],
+  tnt: [".......ywy..","......ky....",".....kk.....","kkkkkkkkkkkk","krrRrrRrrRrk","krrRrrRrrRrk","kwwwwwwwwwwk","kwkkwkkwkkwk","kwwwwwwwwwwk","krrRrrRrrRrk","krrRrrRrrRrk","kkkkkkkkkkkk"],
+  globe: ["....kkkk....","..kkccbbkk..",".kcccbbbbbk.",".kccbbbbggk.","kccbbbbgggbk","kcbbggbbggbk","kbbggggbbbbk","kbbgggbbbbBk",".kbbggbbbBk.",".kbbbgbbBBk.","..kkbbBBkk..","....kkkk...."],
+  potion: ["....kkkk....","....knnk....","....kkkk....",".....kk.....","....kwsk....","...kwsssk...","..kwppppsk..",".kwppppppsk.",".kpppwppppk.",".kppppppPPk.","..kPPPPPPk..","...kkkkkk..."],
+  crown: ["............","............",".k...kk...k.","kyk.kyyk.kyk","kyykyyyykyyk","kyyyyyyyyyyk","kyrryyyyccyk","kyyyyyyyyyyk","kYYYYYYYYYYk","kkkkkkkkkkkk","............","............"],
+  guide: ["...kkkkkk...","..knnnnnnk..",".knnnnnnnnk.",".knnffffnnk.",".knffffffnk.",".kfkkffkkfk.",".kffffffffk.","..kffnnffk..","...kffffk...","..kGGggGGk..",".kGGGggGGGk.",".kkkkkkkkkk."],
+  scroll: ["..kkkkkkkkk.",".kttttttttkk",".kkkkkkkkknk","..ktttttttk.","..ktNNNNNtk.","..ktttttttk.","..ktNNNNttk.","..ktttttttk.",".kkkkkkkkk..","knkttttttk..","kkkkkkkkk...","............"],
+  chest: ["............",".kkkkkkkkkk.","knnnnnnnnnnk","knNNNNNNNNnk","knNNNNNNNNnk","kkkkkyykkkkk","knnnnyynnnnk","knNNNkkNNNnk","knNNNNNNNNnk","knnnnnnnnnnk","kkkkkkkkkkkk","............"],
+  heart: [".kk...kk.","krrk.krrk","krwrkrrrk","krrrrrrrk",".krrrrrk.","..krrrk..","...krk...","....k...."],
+  heartHalf: [".kk...kk.","krrk.kddk","krwrkdddk","krrrrdddk",".krrrddk.","..krrdk..","...krk...","....k...."],
+  heartEmpty: [".kk...kk.","kddk.kddk","kdddkdddk","kdddddddk",".kdddddk.","..kdddk..","...kdk...","....k...."]
+};
 
-  // Cubic Bezier SVG paths
-  const trigOut = {x: 108, y: 118};
-  const gateIn = {x: 470, y: 86};
-  let paths = "";
-  for(const m of mods){
-    const hit = (catTotals[m.key] || 0) > 0;
-    const col = hit ? "#ff3d00" : "#3f3f4a";
-    const mx = (trigOut.x + m.x) / 2;
-    const cls = hit ? ' class="dag-flow-hit"' : "";
-    paths += `<path${cls} d="M ${trigOut.x} ${trigOut.y} C ${mx} ${trigOut.y}, ${mx} ${m.y + 34}, ${m.x} ${m.y + 34}" fill="none" stroke="${col}" stroke-width="1.8"/>`;
-    const gx = (m.x + 68 + gateIn.x) / 2;
-    paths += `<path${cls} d="M ${m.x + 68} ${m.y + 34} C ${gx} ${m.y + 34}, ${gx} ${gateIn.y}, ${gateIn.x} ${gateIn.y}" fill="none" stroke="${col}" stroke-width="1.8"/>`;
-  }
-  for(const s of subs){
-    const hit = (catTotals[s.key] || 0) > 0;
-    const col = hit ? "#ff3d00" : "#525252";
-    paths += `<path d="M ${s.x + 25} 118 C ${s.x + 25} 148, ${s.x + 25} 148, ${s.x + 25} ${s.y}" fill="none" stroke="${col}" stroke-width="1.6" stroke-dasharray="5 5"/>`;
-  }
+function pixelIcon(name){
+  const rows = PIXEL_ICONS[name];
+  const rects = rows.map((row, y) => Array.from(row, (ch, x) =>
+    PIXEL_PALETTE[ch] ? `<rect x="${x}" y="${y}" width="1" height="1" fill="${PIXEL_PALETTE[ch]}"/>` : ""
+  ).join("")).join("");
+  return `<svg viewBox="0 0 ${rows[0].length} ${rows.length}" aria-hidden="true" focusable="false">${rects}</svg>`;
+}
+document.querySelectorAll("[data-icon]").forEach(el => { el.innerHTML = pixelIcon(el.dataset.icon); });
 
-  const stickyTitle = anyFlag ? "WHY WAS THIS FLAGGED?" : "WHAT DID THE SCANNER VERIFY?";
-  const cats = Object.keys(catTotals);
-  const stickyText = anyFlag
-    ? `Triggered ${cats.join(", ")} across ${res.files_scanned} file(s). Zero code was executed.`
-    : `All 6 static analysis modules passed across ${res.files_scanned} file(s). No risky patterns found.`;
+const CHECK_MODULES = [
+  ["prompt-injection", "Prompts", "book"],
+  ["credential-access", "Secrets", "key"],
+  ["unsafe-shell", "Shell", "tnt"],
+  ["network", "Network", "globe"],
+  ["obfuscation", "Hidden text", "potion"],
+  ["permissions", "Permissions", "crown"]
+];
 
-  stage.innerHTML = `
-    <svg class="dag-svg" viewBox="0 0 820 260" preserveAspectRatio="none">${paths}</svg>
+function renderHotbar(catTotals, complete){
+  document.getElementById("sweepMatrix").innerHTML = CHECK_MODULES.map(([key, label, icon]) => {
+    const pts = catTotals[key] || 0;
+    const hit = pts > 0;
+    const cls = hit ? "is-flag" : complete ? "is-pass" : "is-unknown";
+    return `<button type="button" class="slot ${cls}" data-cat="${key}" aria-pressed="false" title="${key}">
+      <span class="px">${pixelIcon(icon)}</span>
+      <span class="slot-name">${label}</span>
+      <span class="slot-state">${hit ? '+' + pts : complete ? 'Pass' : 'Unsure'}</span>
+    </button>`;
+  }).join("");
+}
 
-    <div class="n8n-node trigger passed" style="left:40px;top:84px">
-      <span class="node-icon">MD</span>
-      <span class="node-badge ok">✓</span>
-      <div class="node-label">SKILL.md<span class="node-sub">${res.files_scanned} file(s)</span></div>
-    </div>
+function renderHearts(trust){
+  const box = document.getElementById("trustHearts");
+  const known = trust !== null;
+  box.innerHTML = Array.from({length: 10}, (_, i) => {
+    const left = (known ? trust : 0) - i * 10;
+    return `<span class="px">${pixelIcon(left >= 10 ? "heart" : left >= 5 ? "heartHalf" : "heartEmpty")}</span>`;
+  }).join("");
+  box.setAttribute("aria-label", known ? `Trust ${trust} out of 100` : "Trust unknown");
+  document.getElementById("trustNum").textContent = known ? `${trust} / 100` : "Unknown";
+}
 
-    ${mods.map(m => {
-      const pts = catTotals[m.key] || 0;
-      const hit = pts > 0;
-      return `<div class="n8n-node action ${hit ? 'flagged' : 'passed'}" style="left:${m.x}px;top:${m.y}px" data-cat="${m.key}">
-        <span class="node-icon">${m.icon}</span>
-        <span class="node-badge ${hit ? 'hit' : 'ok'}">${hit ? '!' : '✓'}</span>
-        <div class="node-label">${m.title}<span class="node-sub">${hit ? '+' + pts + ' pts' : 'clean'}</span></div>
-      </div>`;
-    }).join("")}
+function whyText(res){
+  const gaps = res.findings.filter(f => f.category === "coverage").length;
+  const cats = [...new Set(res.findings.map(f => f.category))].filter(c => c !== "coverage");
+  const skipped = gaps ? ` ${gaps} item(s) could not be checked; they are marked NOT CHECKED below.` : "";
+  return cats.length
+    ? `Flagged ${cats.join(", ")} across ${res.files_scanned} file(s). Zero code was executed. Select a slot to filter the findings.${skipped}`
+    : gaps
+      ? `Nothing matched in the ${res.files_scanned} file(s) that could be read.${skipped}`
+      : `All 6 static checks passed across ${res.files_scanned} file(s). No risky patterns found.`;
+}
 
-    <div class="n8n-node gate ${anyFlag ? 'flagged' : 'passed'}" style="left:470px;top:55px">
-      <span class="node-icon">${anyFlag ? '!' : '✓'}</span>
-      <div>
-        <div style="font-size:12px;font-weight:700;color:#fff">Policy Gate</div>
-        <div style="font-family:var(--font-mono);font-size:10px;color:var(--muted)">${esc(res.verdict)}</div>
-      </div>
-    </div>
+function findingRows(findings){
+  return findings.map((f, idx) => {
+    const sev = f.category === "coverage" ? "NOT CHECKED" : (Number(f.points) || 0) >= 25 ? "CRITICAL" : (Number(f.points) || 0) >= 15 ? "HIGH" : "MED";
+    const sevCls = sev === "CRITICAL" ? "sev-flag" : sev === "MED" ? "sev-med" : "sev-high";
+    return `<tr class="ev-toggle stagger-in" style="--i:${Math.min(idx, 12)}" data-ev="ev-${idx}" tabindex="0">
+      <td class="loc-cell">${esc(f.file)}:${f.line}</td>
+      <td class="rule-cell">${esc(f.rule_id || "")}</td>
+      <td class="${sevCls}">${sev}</td>
+      <td>${esc(f.why)}</td>
+    </tr>
+    <tr class="ev-detail hidden" id="ev-${idx}"><td colspan="4">${esc(f.evidence || "")}</td></tr>`;
+  }).join("");
+}
 
-    ${subs.map(s => {
-      const pts = catTotals[s.key] || 0;
-      const hit = pts > 0;
-      return `<div class="n8n-node sub ${hit ? 'flagged' : ''}" style="left:${s.x}px;top:${s.y}px" data-cat="${s.key}">
-        <span class="node-icon" style="font-size:11px">${s.icon}</span>
-        <div class="node-label">${s.title}</div>
-      </div>`;
-    }).join("")}
-
-    <div class="sticky-note">
-      <div class="sticky-head">${stickyTitle}</div>
-      <div class="sticky-body">${esc(stickyText)}</div>
-    </div>
-  `;
+function wireFindingRows(){
+  document.querySelectorAll("#findingsBody tr.ev-toggle").forEach(tr => {
+    const toggle = () => document.getElementById(tr.dataset.ev)?.classList.toggle("hidden");
+    tr.onclick = toggle;
+    tr.onkeydown = e => { if(e.key === "Enter" || e.key === " "){ e.preventDefault(); toggle(); } };
+  });
 }
 
 function renderScan(res, sarif){
@@ -2792,17 +1586,15 @@ function renderScan(res, sarif){
   document.getElementById("scanError").classList.add("hidden");
 
   const score = Math.max(0, Math.min(100, Number(res.risk_score) || 0));
-  const isDanger = res.verdict === "DANGEROUS" || res.verdict === "RISKY";
+  const tone = res.verdict === "SAFE" ? "safe" : ["REVIEW", "INCOMPLETE"].includes(res.verdict) ? "warn" : "danger";
 
-  document.getElementById("resultMeta").textContent = relPathOnly(res.folder);
+  const assets = (res.assets_not_inspected || []).length;
+  document.getElementById("resultMeta").textContent = relPathOnly(res.folder)
+    + (assets ? ` · ${assets} image/font/document file(s) not inspected` : "");
   const scoreEl = document.getElementById("scoreNum");
   const prevScore = Number(scoreEl.textContent) || 0;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const fillEl = document.getElementById("ringFill");
-  if(fillEl){
-    fillEl.style.width = `${score}%`;
-    fillEl.style.backgroundColor = isDanger ? "#ff3d00" : "#9a9aa5";
-  }
+  document.getElementById("ringFill").style.width = `${score}%`;
   if(reducedMotion){
     scoreEl.textContent = String(score);
   }else{
@@ -2816,78 +1608,30 @@ function renderScan(res, sarif){
     requestAnimationFrame(stepScore);
   }
 
+  document.getElementById("verdictCard").dataset.tone = tone;
+  document.getElementById("verdictArt").innerHTML =
+    `<span class="px">${pixelIcon(tone === "safe" ? "shield" : tone === "warn" ? "warn" : "skull")}</span>`;
   const vPill = document.getElementById("verdictPill");
   vPill.textContent = res.verdict;
-  vPill.className = `verdict-badge ${isDanger ? 'danger' : 'safe'}`;
+  vPill.className = `verdict-badge ${tone}`;
 
-  const st = res.skill_trust || {grade: "—", label: "", trust_score: 0, breakdown: {}};
+  const st = res.skill_trust || {grade: "—", label: "", trust_score: 100 - score, breakdown: {}};
   const bd = st.breakdown || {};
-  document.getElementById("trustPill").textContent = `Grade ${st.grade}`;
+  renderHearts(res.verdict === "INCOMPLETE" ? null : st.trust_score ?? 0);
+  document.getElementById("trustPill").textContent = st.grade;
   document.getElementById("findingSummary").textContent = `${res.findings.length} findings`;
-  const fcBar = document.getElementById("findingsCountBar");
-  if(fcBar) fcBar.textContent = `${res.findings.length} ROWS`;
+  document.getElementById("findingsCountBar").textContent = `${res.findings.length} findings`;
 
   const catTotals = {};
   for(const f of res.findings){
     catTotals[f.category] = (catTotals[f.category] || 0) + (Number(f.points) || 0);
   }
 
-  const keys = ["prompt-injection","credential-access","unsafe-shell","network","obfuscation","permissions"];
-  const passedCount = keys.filter(k => !(catTotals[k] > 0)).length;
-  const prEl = document.getElementById("passRatio");
-  if(prEl) prEl.textContent = `0${passedCount} / 06 PASS`;
-  const cmEl = document.getElementById("confMatrixCells");
-  if(cmEl){
-    cmEl.innerHTML = keys.map(k => `<div class="conf-cell ${(catTotals[k] || 0) > 0 ? 'flag' : 'pass'}" title="${k}"></div>`).join("");
-  }
-
-  renderN8nDag(res, catTotals);
-
-  // Shift5 live binary telemetry sweep -> sequential lock 01-06 to PASS / FLAG
-  const SWEEP_MODS = [
-    ["01 PROMPT-INJ", "prompt-injection"],
-    ["02 CREDENTIALS", "credential-access"],
-    ["03 SHELL-EXEC", "unsafe-shell"],
-    ["04 NETWORK", "network"],
-    ["05 OBFUSCATION", "obfuscation"],
-    ["06 PERMISSIONS", "permissions"]
-  ];
-  const sweepEl = document.getElementById("sweepMatrix");
-  if(sweepEl){
-    const randBits = () => Array.from({length:8}, () => Math.random() > 0.5 ? "1" : "0").join("");
-    if(reducedMotion){
-      sweepEl.innerHTML = SWEEP_MODS.map(([lbl, key]) => {
-        const hit = (catTotals[key] || 0) > 0;
-        return `<div class="sweep-row ${hit ? 'is-flag' : ''}" data-cat="${key}">
-          <span class="sweep-name">${lbl}</span>
-          <span class="sweep-val ${hit ? 'flag' : 'pass'}"><span class="${hit ? 'dot-flag' : 'dot-hollow'}"></span>${hit ? 'FLAG' : 'PASS'}</span>
-        </div>`;
-      }).join("");
-    }else{
-      sweepEl.innerHTML = SWEEP_MODS.map(([lbl], idx) => `
-        <div class="sweep-row" id="sw-${idx}" data-cat="${SWEEP_MODS[idx][1]}">
-          <span class="sweep-name">${lbl}</span>
-          <span class="sweep-val scan" id="swv-${idx}">${randBits()}</span>
-        </div>`).join("");
-      SWEEP_MODS.forEach(([, key], idx) => {
-        const hit = (catTotals[key] || 0) > 0;
-        const iv = setInterval(() => {
-          const v = document.getElementById(`swv-${idx}`);
-          if(v) v.textContent = randBits();
-        }, 45);
-        setTimeout(() => {
-          clearInterval(iv);
-          const row = document.getElementById(`sw-${idx}`);
-          const v = document.getElementById(`swv-${idx}`);
-          if(row && hit) row.classList.add("is-flag");
-          if(v){
-            v.className = `sweep-val ${hit ? 'flag' : 'pass'}`;
-            v.innerHTML = `<span class="${hit ? 'dot-flag' : 'dot-hollow'}"></span>${hit ? 'FLAG' : 'PASS'}`;
-          }
-        }, 110 + idx * 85);
-      });
-    }
-  }
+  const passedCount = CHECK_MODULES.filter(([k]) => !(catTotals[k] > 0)).length;
+  const complete = res.complete !== false;
+  document.getElementById("passRatio").textContent = complete ? `${passedCount} of 6 passed` : "scan incomplete";
+  renderHotbar(catTotals, complete);
+  document.getElementById("whyNote").textContent = whyText(res);
 
   document.getElementById("trustCriteriaGrid").innerHTML = `
     <div class="crit-cell"><span>Trust score</span><strong>${st.trust_score ?? 0} / 100</strong></div>
@@ -2910,32 +1654,14 @@ function renderScan(res, sarif){
     `<span class="check-item ${ok ? 'ok' : 'fail'}">${ok ? 'PASS' : 'FAIL'}: ${esc(lbl)}</span>`
   ).join("");
 
-  const body = document.getElementById("findingsBody");
-  if(!res.findings.length){
-    body.innerHTML = `<tr><td colspan="4" class="empty-state">No findings.</td></tr>`;
-    announce(`Scan complete: ${res.verdict}, 0 findings.`);
-    return;
-  }
-  body.innerHTML = res.findings.map((f, idx) => {
-    const sev = (Number(f.points) || 0) >= 25 ? "CRITICAL" : (Number(f.points) || 0) >= 15 ? "HIGH" : "MED";
-    const sevCls = sev === "CRITICAL" ? "sev-flag" : "sev-med";
-    return `<tr class="ev-toggle stagger-in" style="--i:${Math.min(idx, 12)}" data-ev="ev-${idx}" tabindex="0">
-      <td class="loc-cell">${esc(f.file)}:${f.line}</td>
-      <td class="rule-cell">${esc(f.rule_id || "")}</td>
-      <td class="${sevCls}">${sev}</td>
-      <td>${esc(f.why)}</td>
-    </tr>
-    <tr class="ev-detail hidden" id="ev-${idx}"><td colspan="4">${esc(f.evidence || "")}</td></tr>`;
-  }).join("");
+  document.getElementById("findingsBody").innerHTML = res.findings.length
+    ? findingRows(res.findings)
+    : `<tr><td colspan="4" class="empty-state">No findings.</td></tr>`;
+  wireFindingRows();
 
-  body.querySelectorAll("tr.ev-toggle").forEach(tr => {
-    const toggle = () => {
-      const det = document.getElementById(tr.dataset.ev);
-      if(det) det.classList.toggle("hidden");
-    };
-    tr.onclick = toggle;
-    tr.onkeydown = e => { if(e.key === "Enter" || e.key === " "){ e.preventDefault(); toggle(); } };
-  });
+  const chatLog = document.getElementById("miniChatLog");
+  chatLog.innerHTML = "";
+  chatLog.classList.add("hidden");
 
   const curRel = relPathOnly(res.folder);
   document.querySelectorAll("#quickPicks .sample-item").forEach(btn => {
@@ -2975,7 +1701,7 @@ async function scanFolder(path, recordEvent = false){
     e.classList.remove("hidden");
   }finally{
     btn.disabled = false;
-    btn.textContent = "Scan →";
+    btn.textContent = "Scan folder";
     document.querySelector(".command-line")?.classList.remove("scanning");
   }
 }
@@ -3008,7 +1734,7 @@ async function scanText(){
     renderScan(data.result, data.sarif);
   }finally{
     btn.disabled = false;
-    btn.textContent = "Scan snippet";
+    btn.textContent = "Scan text";
   }
 }
 
@@ -3481,7 +2207,7 @@ async function loadMutations(){
       const rci = row.ci95 || [0, 0];
       const rules = (row.top_rules || []).map(([id, c]) => `<span class="rule-chip">${esc(id)} &times;${c}</span>`).join("") || "—";
       const pct = Math.round(row.recall * 100);
-      const col = row.recall >= 0.8 ? "#ececf0" : row.recall > 0 ? "#e5b567" : "var(--flag-orange)";
+      const col = row.recall >= 0.8 ? "var(--green)" : row.recall > 0 ? "var(--amber)" : "var(--red)";
       return `<tr class="stagger-in" style="--i:${idx}">
         <td><code>${esc(row.technique)}</code></td>
         <td class="num">${row.detected}/${row.total}</td>
@@ -3505,16 +2231,14 @@ async function init(){
   document.getElementById("verBadge").textContent = "v" + state.overview.version;
   const picks = state.overview.quick_picks || [];
   const groups = [
-    ["CLEAN", picks.filter(p => p.label.includes("safe") || p.label.includes("quotes"))],
-    ["EVASION", picks.filter(p => p.label.includes("risky") || p.label.includes("ev-"))],
-    ["REAL PACKS", picks.filter(p => p.label.includes("red:") || p.label.includes("corpus") || (!p.label.includes("safe") && !p.label.includes("quotes") && !p.label.includes("risky") && !p.label.includes("ev-")))]
+    ["Safe", picks.filter(p => p.label.includes("safe") || p.label.includes("quotes"))],
+    ["Risky", picks.filter(p => p.label.includes("risky") || p.label.includes("ev-"))],
+    ["Real packs", picks.filter(p => p.label.includes("red:") || p.label.includes("corpus") || (!p.label.includes("safe") && !p.label.includes("quotes") && !p.label.includes("risky") && !p.label.includes("ev-")))]
   ];
   document.getElementById("quickPicks").innerHTML = groups.filter(g => g[1].length).map(([title, items]) => `
-    <div style="margin-bottom:14px">
-      <div class="sample-group-title">${title}</div>
-      <div class="sample-list">
-        ${items.map(p => `<button type="button" class="sample-item" data-path="${esc(p.path)}">${esc(p.label)}</button>`).join("")}
-      </div>
+    <div class="sample-group">
+      <span class="sample-group-title">${title}</span>
+      ${items.map(p => `<button type="button" class="sample-item" data-path="${esc(p.path)}">${esc(p.label)}</button>`).join("")}
     </div>
   `).join("");
   document.querySelectorAll("#quickPicks .sample-item").forEach(c => c.onclick = () => scanFolder(c.dataset.path, false));
@@ -3547,150 +2271,11 @@ document.querySelectorAll(".more-popover .tab-btn").forEach(btn => {
     if(d) d.open = false;
   });
 });
-
-(function initMotionSystem(){
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const pre = document.getElementById("preloader");
-  if(pre){
-    if(reduced) pre.classList.add("done");
-    else setTimeout(() => pre.classList.add("done"), 820);
-  }
-
-  const coordEl = document.getElementById("hudCoords");
-  const mouse = {x: -9999, y: -9999, nx: 0, ny: 0};
-  window.addEventListener("mousemove", e => {
-    mouse.x = e.clientX;
-    mouse.y = e.clientY;
-    mouse.nx = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
-    mouse.ny = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
-    if(coordEl){
-      coordEl.textContent = `X:${String(Math.round(e.clientX)).padStart(4,"0")} Y:${String(Math.round(e.clientY)).padStart(4,"0")}`;
-    }
-  }, {passive: true});
-
-  const canvas = document.getElementById("motionCanvas");
-  if(!canvas) return;
-  const ctx = canvas.getContext("2d");
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  let w = 0, h = 0;
-
-  function resize(){
-    w = window.innerWidth;
-    h = window.innerHeight;
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-  resize();
-  window.addEventListener("resize", resize);
-
-  // 3D constellation nodes (Igloo) + mouse-reactive particles (Emotion)
-  const N = 42;
-  const nodes = Array.from({length: N}, (_, i) => {
-    const phi = Math.acos(1 - 2 * (i + 0.5) / N);
-    const theta = Math.PI * (1 + Math.sqrt(5)) * i;
-    const r = 210 + (i % 3) * 75;
-    return {
-      ox: r * Math.sin(phi) * Math.cos(theta),
-      oy: r * Math.sin(phi) * Math.sin(theta),
-      oz: r * Math.cos(phi),
-      px: 0, py: 0, vx: 0, vy: 0,
-      label: i % 6 === 0 ? String(i + 1).padStart(2, "0") : ""
-    };
+document.addEventListener("click", e => {
+  document.querySelectorAll("details.more-menu[open], details.actions-menu[open]").forEach(d => {
+    if(!d.contains(e.target) || e.target.closest(".actions-popover")) d.open = false;
   });
-
-  function render(ts){
-    ctx.clearRect(0, 0, w, h);
-    const cx = w * 0.55;
-    const cy = h * 0.48;
-    const rotY = ts * 0.00018 + mouse.nx * 0.18;
-    const rotX = ts * 0.00011 + mouse.ny * 0.12;
-    const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
-    const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
-
-    // 1. Hermes Agent subtle wireframe sunburst rays behind main panel
-    ctx.save();
-    ctx.strokeStyle = "rgba(255,255,255,0.032)";
-    ctx.lineWidth = 1;
-    const rayCount = 24;
-    const maxR = Math.hypot(w, h) * 0.55;
-    for(let r = 0; r < rayCount; r++){
-      const a = (r / rayCount) * Math.PI * 2 + ts * 0.00004;
-      ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(a) * 60, cy + Math.sin(a) * 60);
-      ctx.lineTo(cx + Math.cos(a) * maxR, cy + Math.sin(a) * maxR);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    // 2. Project 3D constellation + apply Emotion mouse spring repulsion
-    const proj = [];
-    for(const n of nodes){
-      const x1 = n.ox * cosY - n.oz * sinY;
-      const z1 = n.ox * sinY + n.oz * cosY;
-      const y2 = n.oy * cosX - z1 * sinX;
-      const z2 = n.oy * sinX + z1 * cosX;
-      const scale = 540 / (540 + z2);
-      const tx = cx + x1 * scale;
-      const ty = cy + y2 * scale;
-      if(n.px === 0 && n.py === 0){ n.px = tx; n.py = ty; }
-      const dx = n.px - mouse.x, dy = n.py - mouse.y;
-      const dist = Math.hypot(dx, dy);
-      if(dist < 130 && dist > 1){
-        const f = (130 - dist) / 130;
-        n.vx += (dx / dist) * f * 1.4;
-        n.vy += (dy / dist) * f * 1.4;
-      }
-      n.vx += (tx - n.px) * 0.05;
-      n.vy += (ty - n.py) * 0.05;
-      n.vx *= 0.84;
-      n.vy *= 0.84;
-      n.px += n.vx;
-      n.py += n.vy;
-      proj.push({x: n.px, y: n.py, z: z2, s: scale, label: n.label});
-    }
-
-    // Constellation links
-    ctx.lineWidth = 0.7;
-    for(let i = 0; i < N; i++){
-      for(let j = i + 1; j < N; j++){
-        const d = Math.hypot(proj[i].x - proj[j].x, proj[i].y - proj[j].y);
-        if(d < 135){
-          const alpha = (1 - d / 135) * 0.11;
-          ctx.strokeStyle = `rgba(255,255,255,${alpha.toFixed(3)})`;
-          ctx.beginPath();
-          ctx.moveTo(proj[i].x, proj[i].y);
-          ctx.lineTo(proj[j].x, proj[j].y);
-          ctx.stroke();
-        }
-      }
-    }
-
-    // Nodes + Igloo numbered IDs
-    ctx.font = '10px ui-monospace, Consolas, monospace';
-    for(const p of proj){
-      const alpha = Math.max(0.12, Math.min(0.45, p.s * 0.34));
-      const isMed = document.body.classList.contains("theme-medieval");
-      if(isMed){
-        ctx.fillStyle = p.label ? `rgba(229,185,76,${(alpha*1.3).toFixed(3)})` : `rgba(177,128,255,${(alpha*0.95).toFixed(3)})`;
-        const sz = p.label ? 4 : 3;
-        ctx.fillRect(Math.round(p.x - sz/2), Math.round(p.y - sz/2), sz, sz);
-      }else{
-        ctx.fillStyle = `rgba(255,255,255,${alpha.toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.label ? 2 : 1.3, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      if(p.label){
-        ctx.fillStyle = "rgba(154,154,165,0.45)";
-        ctx.fillText(p.label, p.x + 6, p.y + 3);
-      }
-    }
-
-    if(!reduced) requestAnimationFrame(render);
-  }
-  requestAnimationFrame(render);
-})();
+});
 
 
 state.activeCatFilter = null;
@@ -3701,79 +2286,32 @@ function applyCatFilter(cat){
   const res = state.lastResult;
   if(!res) return;
 
-  // Highlight selected DAG nodes & telemetry rows
-  document.querySelectorAll(".n8n-node[data-cat]").forEach(el => {
+  document.querySelectorAll(".slot[data-cat]").forEach(el => {
     el.classList.toggle("selected", el.dataset.cat === active);
-  });
-  document.querySelectorAll(".sweep-row[data-cat]").forEach(el => {
-    el.classList.toggle("selected", el.dataset.cat === active);
+    el.setAttribute("aria-pressed", String(el.dataset.cat === active));
   });
 
-  // Update sticky note dynamically when a module is selected
-  const noteHead = document.querySelector(".sticky-head");
-  const noteBody = document.querySelector(".sticky-body");
   const filtered = active ? res.findings.filter(f => f.category === active) : res.findings;
-  if(noteHead && noteBody){
-    if(active){
-      noteHead.textContent = `MODULE // ${active.toUpperCase()}`;
-      const rules = [...new Set(filtered.map(f => f.rule_id))].join(", ");
-      noteBody.textContent = filtered.length
-        ? `${filtered.length} finding(s) triggered (${rules}). Click again to show all.`
-        : `0 findings in ${active}. Module passed cleanly.`;
-    }else{
-      const anyFlag = res.findings.length > 0;
-      const cats = [...new Set(res.findings.map(f => f.category))];
-      noteHead.textContent = anyFlag ? "WHY WAS THIS FLAGGED?" : "WHAT DID THE SCANNER VERIFY?";
-      noteBody.textContent = anyFlag
-        ? `Triggered ${cats.join(", ")} across ${res.files_scanned} file(s). Zero code was executed.`
-        : `All 6 static analysis modules passed across ${res.files_scanned} file(s). No risky patterns found.`;
-    }
-  }
+  const rules = [...new Set(filtered.map(f => f.rule_id))].join(", ");
+  document.getElementById("whyNote").textContent = !active ? whyText(res)
+    : filtered.length
+      ? `${active}: ${filtered.length} finding(s) from ${rules}. Select the slot again to show all.`
+      : `${active}: passed cleanly.`;
 
-  // Update findings bar with clearable filter chip
   const fcBar = document.getElementById("findingsCountBar");
-  if(fcBar){
-    fcBar.innerHTML = active
-      ? `<span class="filter-pill" id="clearCatFilter">${esc(active)} (${filtered.length}) &times;</span>`
-      : `${res.findings.length} ROWS`;
-    document.getElementById("clearCatFilter")?.addEventListener("click", () => applyCatFilter(null));
-  }
+  fcBar.innerHTML = active
+    ? `<button type="button" class="filter-pill" id="clearCatFilter">${esc(active)} (${filtered.length}) &times;</button>`
+    : `${res.findings.length} findings`;
+  document.getElementById("clearCatFilter")?.addEventListener("click", () => applyCatFilter(active));
 
-  // Re-render findings rows for active filter
-  const body = document.getElementById("findingsBody");
-  if(!filtered.length){
-    body.innerHTML = `<tr><td colspan="4" class="empty-state">${active ? `No findings in ${esc(active)}.` : "No findings."}</td></tr>`;
-    return;
-  }
-  body.innerHTML = filtered.map((f, idx) => {
-    const sev = (Number(f.points) || 0) >= 25 ? "CRITICAL" : (Number(f.points) || 0) >= 15 ? "HIGH" : "MED";
-    const sevCls = sev === "CRITICAL" ? "sev-flag" : "sev-med";
-    return `<tr class="ev-toggle stagger-in" style="--i:${Math.min(idx, 12)}" data-ev="ev-${idx}" tabindex="0">
-      <td class="loc-cell">${esc(f.file)}:${f.line}</td>
-      <td class="rule-cell">${esc(f.rule_id || "")}</td>
-      <td class="${sevCls}">${sev}</td>
-      <td>${esc(f.why)}</td>
-    </tr>
-    <tr class="ev-detail hidden" id="ev-${idx}"><td colspan="4">${esc(f.evidence || "")}</td></tr>`;
-  }).join("");
-  body.querySelectorAll("tr.ev-toggle").forEach(tr => {
-    const toggle = () => document.getElementById(tr.dataset.ev)?.classList.toggle("hidden");
-    tr.onclick = toggle;
-    tr.onkeydown = e => { if(e.key === "Enter" || e.key === " "){ e.preventDefault(); toggle(); } };
-  });
+  document.getElementById("findingsBody").innerHTML = filtered.length
+    ? findingRows(filtered)
+    : `<tr><td colspan="4" class="empty-state">${active ? `No findings in ${esc(active)}.` : "No findings."}</td></tr>`;
+  wireFindingRows();
 }
 
 function wireDynamicScanner(){
-  // Click any DAG node to filter findings + update sticky note
-  document.querySelectorAll(".n8n-node[data-cat]").forEach(el => {
-    el.onclick = () => applyCatFilter(el.dataset.cat);
-  });
-  document.querySelector(".n8n-node.trigger")?.addEventListener("click", () => applyCatFilter(null));
-  document.querySelector(".n8n-node.gate")?.addEventListener("click", () => applyCatFilter(null));
-  document.querySelectorAll(".conf-cell[title]").forEach(el => {
-    el.onclick = () => applyCatFilter(el.getAttribute("title"));
-  });
-  document.querySelectorAll(".sweep-row[data-cat]").forEach(el => {
+  document.querySelectorAll(".slot[data-cat]").forEach(el => {
     el.onclick = () => applyCatFilter(el.dataset.cat);
   });
 }
@@ -3804,18 +2342,16 @@ function applyUiMode(mode){
   document.body.classList.remove("theme-medieval");
   const btn = document.getElementById("themeToggleBtn");
   if(btn){
-    btn.textContent = isPro ? "CRAFT UI" : "PRO UI";
+    btn.textContent = isPro ? "Craft UI" : "Pro UI";
     btn.title = isPro ? "Switch back to Craft / Minecraft UI" : "Switch to clean Professional Technical UI";
   }
   const head = document.getElementById("uploadHeading");
   if(head){
-    head.textContent = isPro
-      ? "UPLOAD SKILL PACK (.SKILL / SKILL.MD)"
-      : "⚔ DROP OR UPLOAD SKILL SCROLL (.SKILL / SKILL.MD)";
+    head.textContent = isPro ? "Upload a skill pack" : "Drop a skill scroll here";
   }
-  const cdHead = document.querySelector("#cantDecideCard .cant-decide-head > span:first-child");
+  const cdHead = document.getElementById("guideTitle");
   if(cdHead){
-    cdHead.textContent = isPro ? "DECISION ASSISTANT" : "CAN'T DECIDE? 😭";
+    cdHead.textContent = isPro ? "Decision assistant" : "Ask the Guide";
   }
   try{ localStorage.setItem("sg_ui_mode", isPro ? "pro" : "craft"); }catch(e){}
   if(state.lastResult){
@@ -3918,7 +2454,6 @@ function applyUiMode(mode){
 function updateVibeAdvisor(res, score){
   const kicker = document.getElementById("advisorKicker");
   const txt = document.getElementById("advisorText");
-  const bar = document.getElementById("sweepBarFill");
   const quip = document.getElementById("cantDecideQuip");
   const badge = document.getElementById("decideBadge");
   const b1t = document.getElementById("decideBtn1Title");
@@ -3930,91 +2465,104 @@ function updateVibeAdvisor(res, score){
   const tldr = document.getElementById("decideTldrBox");
   if(tldr) tldr.classList.add("hidden");
 
-  const trust = Math.max(0, 100 - score);
-  if(bar){
-    bar.style.width = `${trust}%`;
-    bar.style.backgroundColor = score >= 70 ? "#ff3d00" : score >= 25 ? "#eab308" : "#7dd3a8";
-  }
+  const trust = res.skill_trust?.trust_score ?? Math.max(0, 100 - score);
   const findings = res.findings || [];
-  const count = findings.length;
+  const count = findings.filter(f => f.category !== "coverage").length;
   const topFinding = [...findings].sort((a,b) => (b.points||0) - (a.points||0))[0];
 
   const isPro = document.body.classList.contains("theme-pro");
+  const level = verdictLevel(res);
+  const set = (el, value) => { if(el) el.textContent = value; };
+
+  if(res.verdict === "INCOMPLETE"){
+    set(kicker, "Not fully checked");
+    set(txt, "Part of this pack couldn't be inspected, so it can't be called safe. See what was skipped below.");
+    set(badge, isPro ? "INCOMPLETE" : "Fog of war");
+    set(quip, isPro ? "Some content was not analysed. Verify it manually." : "I couldn't see into every chest. Don't trust this one until you've looked yourself.");
+    set(b1t, "What was skipped?");
+    set(b1s, "List the parts the scanner couldn't check.");
+    set(b2t, "Compare with a clean pack");
+    set(b2s, "Sweep examples/safe-skill instead.");
+    set(b3t, "Second opinion (LLM)");
+    set(b3s, "Reviews readable files only.");
+    return;
+  }
+
   if(isPro){
-    if(kicker) kicker.textContent = `VERDICT SUMMARY · ${trust}/100 TRUST`;
-    if(score < 15){
-      if(txt) txt.textContent = "No high-risk patterns detected across the 6 static analysis modules.";
-      if(badge) badge.textContent = "LOW RISK";
-      if(quip) quip.textContent = `Static verification passed (${trust}/100 trust). Review SKILL.md before deployment.`;
-      if(b1t) b1t.textContent = "Show verification summary";
-      if(b1s) b1s.textContent = "Display concise 6-module summary.";
-      if(b2t) b2t.textContent = "Load risky benchmark sample";
-      if(b2s) b2s.textContent = "Inspect examples/risky-skill.";
-      if(b3t) b3t.textContent = "Upload another pack";
-      if(b3s) b3s.textContent = "Switch to upload mode.";
-    }else if(score < 40){
-      if(txt) txt.textContent = `${count} moderate finding(s) flagged. Inspect highlighted lines before use.`;
-      if(badge) badge.textContent = "REVIEW";
-      if(quip) quip.textContent = `${count} pattern(s) require manual verification for context.`;
-      if(b1t) b1t.textContent = "Summarize findings";
-      if(b1s) b1s.textContent = "Concise risk assessment for this pack.";
-      if(b2t) b2t.textContent = "Filter top flagged module";
-      if(b2s) b2s.textContent = topFinding ? `Focus ${topFinding.category}.` : "Inspect findings.";
-      if(b3t) b3t.textContent = "Run LLM semantic review";
-      if(b3s) b3s.textContent = "Check for defensive-language false positives.";
+    set(kicker, `Verdict summary · ${trust}/100 trust`);
+    if(level === "clean"){
+      set(txt, "No rule matched. A static scan cannot prove a skill is harmless.");
+      set(badge, "NO MATCHES");
+      set(quip, "Nothing matched the 6 static modules. Review SKILL.md and scripts before deployment.");
+      set(b1t, "Show verification summary");
+      set(b1s, "Display concise 6-module summary.");
+      set(b2t, "Load risky benchmark sample");
+      set(b2s, "Inspect examples/risky-skill.");
+      set(b3t, "Upload another pack");
+      set(b3s, "Switch to upload mode.");
+    }else if(level === "check"){
+      set(txt, `${count} finding(s) flagged. Inspect highlighted lines before use.`);
+      set(badge, "REVIEW");
+      set(quip, `${count} pattern(s) require manual verification for context.`);
+      set(b1t, "Summarize findings");
+      set(b1s, "Concise risk assessment for this pack.");
+      set(b2t, "Filter top flagged module");
+      set(b2s, topFinding ? `Focus ${topFinding.category}.` : "Inspect findings.");
+      set(b3t, "Run LLM semantic review");
+      set(b3s, "Check for defensive-language false positives.");
     }else{
-      if(txt) txt.textContent = `${count} high-risk finding(s) detected. Do not deploy without manual remediation.`;
-      if(badge) badge.textContent = "HIGH RISK";
-      if(quip) quip.textContent = `${count} static rules triggered. Inspect critical evidence below.`;
-      if(b1t) b1t.textContent = "Focus highest-severity finding";
-      if(b1s) b1s.textContent = topFinding ? `${topFinding.rule_id} (+${topFinding.points} pts).` : "Show summary.";
-      if(b2t) b2t.textContent = "Compare with clean baseline";
-      if(b2s) b2s.textContent = "Load examples/safe-skill.";
-      if(b3t) b3t.textContent = "Run LLM semantic review";
-      if(b3s) b3s.textContent = "Verify intent with semantic analysis.";
+      set(txt, `${count} high-risk finding(s) detected. Do not deploy without manual remediation.`);
+      set(badge, "HIGH RISK");
+      set(quip, `${count} static rules triggered. Inspect critical evidence below.`);
+      set(b1t, "Focus highest-severity finding");
+      set(b1s, topFinding ? `${topFinding.rule_id} (+${topFinding.points} pts).` : "Show summary.");
+      set(b2t, "Compare with clean baseline");
+      set(b2s, "Load examples/safe-skill.");
+      set(b3t, "Run LLM semantic review");
+      set(b3s, "Verify intent with semantic analysis.");
     }
     return;
   }
 
-  if(score < 15){
-    if(kicker) kicker.textContent = `CLEAN SWEEP · ${trust}% TRUST · SAFE TO VIBE`;
-    if(txt) txt.textContent = "Looks clean. No sneaky prompt overrides, secret grabs, or shady shell pipes found.";
-    if(badge) badge.textContent = "GREEN LIGHT";
-    if(quip) quip.innerHTML = `Honestly? Clean scroll (<code>${trust}/100</code> trust). Stop sweating and ship it.`;
-    if(b1t) b1t.textContent = "🎉 Why is it safe?";
-    if(b1s) b1s.textContent = "Show the 6/6 clean verification TL;DR.";
-    if(b2t) b2t.textContent = "🔥 Test a cursed scroll";
-    if(b2s) b2s.textContent = "Load examples/risky-skill to see flags.";
-    if(b3t) b3t.textContent = "📜 Upload another scroll";
-    if(b3s) b3s.textContent = "Open the red-ribbon parchment gate.";
-  }else if(score < 40){
-    if(kicker) kicker.textContent = `CLEAN SWEEP · ${trust}% TRUST · QUICK CHECK`;
-    if(txt) txt.textContent = `Mostly fine, but ${count} item(s) popped up. Glance at the highlighted lines below.`;
-    if(badge) badge.textContent = "YELLOW ZONE";
+  if(level === "clean"){
+    set(kicker, "No red flags found");
+    set(txt, "No known trick matched. That isn't proof it's harmless, so still skim what it does.");
+    set(badge, "Green light");
+    if(quip) quip.innerHTML = `Clean scroll as far as my rules can see (<code>${trust}/100</code> trust). Still give it a read before you run it.`;
+    set(b1t, "What did you check?");
+    set(b1s, "Show the 6-check summary.");
+    set(b2t, "Test a cursed scroll");
+    set(b2s, "Load examples/risky-skill to see flags.");
+    set(b3t, "Upload another scroll");
+    set(b3s, "Open the red-ribbon parchment gate.");
+  }else if(level === "check"){
+    set(kicker, "Quick check needed");
+    set(txt, `${count} item(s) popped up. Read the highlighted lines below before using this.`);
+    set(badge, "Yellow zone");
     if(quip) quip.innerHTML = `Classic yellow zone 😭 Not obviously evil — just <code>${count}</code> risky-looking line(s).`;
-    if(b1t) b1t.textContent = "😭 Can I safely run this?";
-    if(b1s) b1s.textContent = "Plain-English verdict + exact lines to check.";
-    if(b2t) b2t.textContent = "🔍 Jump to flagged module";
-    if(b2s) b2s.textContent = topFinding ? `Filter to ${topFinding.category}.` : "Inspect findings.";
-    if(b3t) b3t.textContent = "🤖 Second opinion (LLM)";
-    if(b3s) b3s.textContent = "Check if it's a benign dev script.";
+    set(b1t, "Can I safely run this?");
+    set(b1s, "Plain-English verdict + exact lines to check.");
+    set(b2t, "Jump to flagged module");
+    set(b2s, topFinding ? `Filter to ${topFinding.category}.` : "Inspect findings.");
+    set(b3t, "Second opinion (LLM)");
+    set(b3s, "Check if it's a benign dev script.");
   }else{
-    if(kicker) kicker.textContent = `CLEAN SWEEP · ${trust}% TRUST · DO NOT INSTALL AS-IS`;
-    if(txt) txt.textContent = `Hard no as-is (${count} flags). Inspect the orange findings below before touching this pack.`;
-    if(badge) badge.textContent = "REDSTONE TRAP";
+    set(kicker, "Do not install as-is");
+    set(txt, `Hard no as-is (${count} flags). Inspect the findings below before touching this pack.`);
+    set(badge, "Redstone trap");
     if(quip) quip.innerHTML = `Brother please do NOT run this 😭 It lit up like a redstone trap (<code>${count}</code> flags).`;
-    if(b1t) b1t.textContent = "😭 Show worst red flag";
-    if(b1s) b1s.textContent = topFinding ? `Focus ${topFinding.rule_id} (+${topFinding.points} pts).` : "Show plain-English TL;DR.";
-    if(b2t) b2t.textContent = "🧹 Compare w/ clean pack";
-    if(b2s) b2s.textContent = "Sweep examples/safe-skill instead.";
-    if(b3t) b3t.textContent = "🤖 Ask LLM if false alarm";
-    if(b3s) b3s.textContent = "Run semantic review on this scroll.";
+    set(b1t, "Show worst red flag");
+    set(b1s, topFinding ? `Focus ${topFinding.rule_id} (+${topFinding.points} pts).` : "Show plain-English TL;DR.");
+    set(b2t, "Compare with a clean pack");
+    set(b2s, "Sweep examples/safe-skill instead.");
+    set(b3t, "Ask LLM if false alarm");
+    set(b3s, "Run semantic review on this scroll.");
   }
 }
 
-document.getElementById("cleanSweepBtn")?.addEventListener("click", () => {
-  if(state.lastResult) renderScan(state.lastResult, state.lastSarif);
-});
+function verdictLevel(res){
+  return res?.verdict === "SAFE" ? "clean" : ["REVIEW", "INCOMPLETE"].includes(res?.verdict) ? "check" : "danger";
+}
 
 document.getElementById("decideBtn1")?.addEventListener("click", () => {
   const box = document.getElementById("decideTldrBox");
@@ -4024,15 +2572,16 @@ document.getElementById("decideBtn1")?.addEventListener("click", () => {
   const findings = res.findings || [];
   const top = [...findings].sort((a,b) => (b.points||0) - (a.points||0))[0];
   const cats = [...new Set(findings.map(f => f.category))];
-  if(score >= 40 && top){
+  const level = verdictLevel(res);
+  if(level === "danger" && top){
     applyCatFilter(top.category);
     const firstEv = document.getElementById("ev-0");
     if(firstEv) firstEv.classList.remove("hidden");
   }
-  const advice = score < 15
-    ? "Green light: 0/6 modules flagged. Safe to use."
-    : score < 40
-    ? "Yellow light: skim the flagged lines below before running."
+  const gaps = findings.filter(f => f.category === "coverage").map(f => `${f.file}: ${f.why}`);
+  const advice = res.verdict === "INCOMPLETE" ? `Unknown: ${gaps.slice(0, 4).join("; ")}.`
+    : level === "clean" ? "No rule matched. Skim SKILL.md and scripts before using it."
+    : level === "check" ? "Yellow light: read the flagged lines below before running."
     : `Red light: ${top ? top.rule_id + ' (' + top.why + ')' : 'high-risk patterns'}. Do not install as-is.`;
   box.innerHTML = [
     `> TRUST: ${100 - score}/100 (${esc(res.verdict)})`,
@@ -4044,11 +2593,11 @@ document.getElementById("decideBtn1")?.addEventListener("click", () => {
 
 document.getElementById("decideBtn2")?.addEventListener("click", () => {
   const res = state.lastResult;
-  const score = Math.max(0, Math.min(100, Number(res?.risk_score) || 0));
+  const level = verdictLevel(res);
   const top = [...(res?.findings || [])].sort((a,b) => (b.points||0) - (a.points||0))[0];
-  if(score < 15){
+  if(level === "clean"){
     scanFolder("examples/risky-skill", false);
-  }else if(score < 40 && top){
+  }else if(res?.verdict === "REVIEW" && top){
     applyCatFilter(top.category);
   }else{
     scanFolder("examples/safe-skill", false);
@@ -4056,8 +2605,7 @@ document.getElementById("decideBtn2")?.addEventListener("click", () => {
 });
 
 document.getElementById("decideBtn3")?.addEventListener("click", () => {
-  const score = Math.max(0, Math.min(100, Number(state.lastResult?.risk_score) || 0));
-  if(score < 15){
+  if(verdictLevel(state.lastResult) === "clean"){
     if(document.body.classList.contains("theme-pro")) setScanMode("upload");
     else document.getElementById("reopenScrollBtn")?.click();
   }else{
@@ -4083,7 +2631,7 @@ async function sendMiniChat(customQ){
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify({
         question: q,
-        result: state.lastResult || {},
+        result: state.lastResult ? {...state.lastResult, folder: relPathOnly(state.lastResult.folder)} : {},
         groq_key: sessionStorage.getItem("sg_groq_key") || "",
         allow_external: Boolean(document.getElementById("allowExtAi")?.checked)
       })
@@ -4139,9 +2687,51 @@ init();
 """
 
 
+def _inline_theme(html: str) -> str:
+    """Inline static/theme.css and the pixel font so the page stays a single offline response."""
+    static = ROOT / "static"
+    css = (static / "theme.css").read_text(encoding="utf-8")
+    font = (static / "fonts" / "tiny5-latin-400-normal.woff2").read_bytes()
+    css = css.replace("__PIXEL_FONT__", "data:font/woff2;base64," + base64.b64encode(font).decode("ascii"))
+    return html.replace("/*__THEME__*/", css)
+
+
+INDEX_HTML = _inline_theme(INDEX_HTML)
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
+
+    def _refuse(self, message: str, status=HTTPStatus.FORBIDDEN):
+        self._send_json({"error": message}, status)
+        return False
+
+    def _request_allowed(self) -> bool:
+        """Only answer this app's own page: blocks DNS rebinding and cross-site requests."""
+        host = self.headers.get("Host", "")
+        name = host.rsplit(":", 1)[0] if not host.endswith("]") else host
+        allowed = getattr(self.server, "allowed_hosts", LOOPBACK_HOSTS)
+        if allowed and name.lower() not in allowed:
+            return self._refuse(f"Host {name!r} is not allowed.")
+        if self.command != "POST":
+            return True
+        origin = self.headers.get("Origin")
+        if (origin and origin != f"http://{host}") or self.headers.get("Sec-Fetch-Site") == "cross-site":
+            return self._refuse("Cross-site requests are not allowed.")
+        length = self.headers.get("Content-Length", "0")
+        if not length.isdigit() or int(length) > MAX_REQUEST_BYTES:
+            self.close_connection = True
+            return self._refuse("Request body is too large.", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+        if int(length) and self.headers.get_content_type() != "application/json":
+            return self._refuse("Content-Type must be application/json.", HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
+        return True
+
+    def end_headers(self):
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        super().end_headers()
 
     def _send_json(self, obj, status=HTTPStatus.OK):
         body = json.dumps(obj).encode("utf-8")
@@ -4154,9 +2744,14 @@ class Handler(BaseHTTPRequestHandler):
     def _read_json(self):
         length = int(self.headers.get("Content-Length", "0"))
         raw = self.rfile.read(length) if length else b"{}"
-        return json.loads(raw.decode("utf-8"))
+        data = json.loads(raw.decode("utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError("Request body must be a JSON object.")
+        return data
 
     def do_GET(self):
+        if not self._request_allowed():
+            return
         parsed = urlparse(self.path)
         path = parsed.path
         if path == "/":
@@ -4197,6 +2792,8 @@ class Handler(BaseHTTPRequestHandler):
             target = _resolve_target(folder_str)
             if not target.is_dir():
                 return self._send_json({"error": f"Directory not found: {target}"}, HTTPStatus.BAD_REQUEST)
+            if not _is_skill_folder(target):
+                return self._refuse(NOT_A_SKILL)
             res = scan_folder(target)
             self._send_json({
                 "folder": res["folder"],
@@ -4208,6 +2805,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json({"error": f"Unknown route: {path}"}, HTTPStatus.NOT_FOUND)
 
     def do_POST(self):
+        if not self._request_allowed():
+            return
         path = urlparse(self.path).path
         try:
             if path in ("/api/scan-folder", "/api/scan"):
@@ -4218,6 +2817,8 @@ class Handler(BaseHTTPRequestHandler):
                 target = _resolve_target(folder_str)
                 if not target.is_dir():
                     return self._send_json({"error": f"Directory not found: {target}"}, HTTPStatus.BAD_REQUEST)
+                if not _is_skill_folder(target):
+                    return self._refuse(NOT_A_SKILL)
                 result = scan_folder(target)
                 payload = {"result": result, "sarif": to_sarif(result)}
                 if data.get("record_event"):
@@ -4230,17 +2831,7 @@ class Handler(BaseHTTPRequestHandler):
                 text = data.get("text") or ""
                 filename = (data.get("filename") or "SKILL.md").strip()
                 findings = scan_text(text, rel_file=filename, is_python=filename.lower().endswith(".py"))
-                score, verdict = score_findings(findings)
-                result = {
-                    "scanner": "SkillGuard",
-                    "version": VERSION,
-                    "folder": f"<pasted:{filename}>",
-                    "files_scanned": 1,
-                    "risk_score": score,
-                    "verdict": verdict,
-                    "skill_trust": skill_trust(score, findings),
-                    "findings": findings,
-                }
+                result = build_result(findings, f"<pasted:{filename}>", 1)
                 return self._send_json({"result": result, "sarif": to_sarif(result)})
 
             elif path == "/api/scan-upload":
@@ -4285,13 +2876,18 @@ class Handler(BaseHTTPRequestHandler):
                     target = _resolve_target(folder_str)
                     if not target.exists():
                         return self._send_json({"error": f"Target not found: {target}"}, HTTPStatus.BAD_REQUEST)
+                    if not (_is_skill_folder(target) if target.is_dir() else target.name.upper() == "SKILL.MD"):
+                        return self._refuse(NOT_A_SKILL)
                     raw_text = load_skill_text(target)
+                base_url = data.get("base_url") or ""
                 out = review_skill(
                     raw_text,
                     provider=data.get("provider") or "auto",
                     api_key=data.get("api_key") or "",
-                    base_url=data.get("base_url") or "",
+                    base_url=base_url,
                     model=data.get("model") or "",
+                    # The server's own key must never be sent to an address chosen by the request
+                    use_env_key=not base_url,
                 )
                 return self._send_json(out)
 
@@ -4303,6 +2899,8 @@ class Handler(BaseHTTPRequestHandler):
                 target = _resolve_target(folder_str)
                 if not target.is_dir():
                     return self._send_json({"error": f"Directory not found: {target}"}, HTTPStatus.BAD_REQUEST)
+                if not _is_skill_folder(target):
+                    return self._refuse(NOT_A_SKILL)
                 res = scan_folder(target)
                 rec = record_scan_event(
                     res,
@@ -4321,6 +2919,8 @@ class Handler(BaseHTTPRequestHandler):
                 html_doc = to_html_report(data["result"]).encode("utf-8")
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Disposition", 'attachment; filename="skillguard-report.html"')
+                self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")
                 self.send_header("Content-Length", str(len(html_doc)))
                 self.end_headers()
                 self.wfile.write(html_doc)
@@ -4343,7 +2943,7 @@ class Handler(BaseHTTPRequestHandler):
 
             else:
                 return self._send_json({"error": f"Unknown route: {path}"}, HTTPStatus.NOT_FOUND)
-        except (json.JSONDecodeError, ValueError, KeyError) as exc:
+        except (json.JSONDecodeError, ValueError, KeyError, TypeError, AttributeError) as exc:
             return self._send_json({"error": f"Invalid request payload: {exc}"}, HTTPStatus.BAD_REQUEST)
         except Exception as exc:
             return self._send_json({"error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR)
@@ -4355,6 +2955,9 @@ def main():
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
     server = ThreadingHTTPServer((args.host, args.port), Handler)
+    if args.host not in LOOPBACK_HOSTS:
+        server.allowed_hosts = set()
+        print("WARNING: listening beyond this computer. Anyone who can reach this port can use the scanner.")
     print(f"SkillGuard v{VERSION} web app running at http://{args.host}:{args.port}")
     try:
         server.serve_forever()
