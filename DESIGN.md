@@ -35,6 +35,7 @@ Verdict tone: `SAFE` is green, `REVIEW` and `INCOMPLETE` are amber, `RISKY` and 
 
 ## 4. Layout
 
+- Scroll gate: a rolled scroll that opens to a drop target. Enter opens then enters, Escape skips, a file dropped anywhere is scanned, and the page behind is `inert` while it is up.
 - Scan: input console on top (mode switch, sample chips, dropzone), then results (verdict, safety checks, findings) beside a 320px rail (Guide, recent scans).
 - `<= 1080px`: the rail moves below the results. `<= 860px`: header wraps, hotbar is 3 columns. `<= 560px`: findings stack as rows. No page-level horizontal scroll down to 390px.
 
